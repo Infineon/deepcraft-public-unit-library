@@ -2,12 +2,12 @@
 <Imaginet>
 
 	<Function unit="Imaginet.Units.Signal.FftShift">
-		<DisplayName>FFT Shift</DisplayName>
+		<DisplayName>Fast Fourier Transform Shift</DisplayName>
 		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
 
 		<Description>
 			<Header>Description</Header>
-			Center the zero-frequency component in the spectrum by rotating the data along a specified axis by half its size.
+			Center the zero-frequency component of an FFT (Fast Fourier Transform) spectrum by rotating the data along a specified axis by half its size.
 			
 			This unit rearranges FFT output to place the DC component (zero frequency) at the center instead of the edges. For an even size it swaps the first half with the second half of the data along the specified axis; for an odd size N it moves the last (N-1)/2 elements to the front, like numpy.fft.fftshift. This converts from FFT's natural ordering (where frequencies wrap around) to a centered ordering that's more intuitive for visualization and analysis.
 			
@@ -16,7 +16,7 @@
 			Supports float32, Q31, and Q15 data types.
 
 			<Header>Usage</Header>
-			Use the FFT Shift unit to center frequency spectra for visualization, prepare data for filters designed for centered spectra, or rearrange FFT output for frequency-domain analysis.
+			Use the Fast Fourier Transform Shift unit to center frequency spectra for visualization, prepare data for filters designed for centered spectra, or rearrange FFT output for frequency-domain analysis.
 
 			<Header>Python implementation</Header>
 			<Inline fragment="fft_shift.py:fft_shift_py" language="Python" />

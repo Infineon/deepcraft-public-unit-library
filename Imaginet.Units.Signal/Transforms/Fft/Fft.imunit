@@ -2,19 +2,19 @@
 <Imaginet>
 
 	<Unit name="Imaginet.Units.Signal.Fft">
-		<DisplayName>Complex Discrete Fourier Transform</DisplayName>
+		<DisplayName>Fast Fourier Transform</DisplayName>
 		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
 
 		<Description>
 			<Header>Description</Header>
-			Compute the one-dimensional Fast Fourier Transform along a specified axis for complex-valued input.
+			Compute the one-dimensional FFT (Fast Fourier Transform) along a specified axis for complex-valued input.
 			
 			This unit transforms complex data from time/spatial domain to frequency domain using the efficient FFT algorithm. Complex numbers are represented with rightmost dimension (axis 0) storing [real, imaginary] pairs, so this dimension must have size 2. Any transform axis size is supported.
 			
 			Supports float32 data type only.
 
 			<Header>Usage</Header>
-			Use the Complex Discrete Fourier Transform unit for frequency analysis of complex signals, spectral estimation, or as part of signal processing pipelines requiring frequency-domain operations.
+			Use the Fast Fourier Transform unit for frequency analysis of complex signals, spectral estimation, or as part of signal processing pipelines requiring frequency-domain operations.
 
 			<Header>Python implementation</Header>
 			<Inline fragment="cfft.py:cfft" language="Python" />

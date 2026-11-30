@@ -2,19 +2,19 @@
 <Imaginet>
 
 	<Unit name="Imaginet.Units.Signal.IRealFft">
-		<DisplayName>Inverse Real Discrete Fourier Transform</DisplayName>
+		<DisplayName>Inverse Real Fast Fourier Transform</DisplayName>
 		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
 
 		<Description>
 			<Header>Description</Header>
-			Compute the one-dimensional Inverse Fast Fourier Transform along a specified axis for a complex-valued half-spectrum, recovering a real-valued signal.
+			Compute the one-dimensional inverse real FFT (Inverse Fast Fourier Transform) along a specified axis for a complex-valued half-spectrum, recovering a real-valued signal.
 
-			This unit is the inverse of the Real Discrete Fourier Transform unit. Input must be the complex half-spectrum produced by RealFft: a tensor whose rightmost dimension (axis 0) has size 2 storing [real, imaginary] pairs, and whose next axis (axis+1) has N/2+1 frequency bins (rounded down) exploiting Hermitian symmetry. The output is the reconstructed real-valued signal of length N along the transform axis. Any N is supported: an even N and the odd N+1 give the same number of bins, so turn on Odd output length to reconstruct an odd-length signal.
+			This unit is the inverse of the Real Fast Fourier Transform unit. Input must be the complex half-spectrum produced by RealFft: a tensor whose rightmost dimension (axis 0) has size 2 storing [real, imaginary] pairs, and whose next axis (axis+1) has N/2+1 frequency bins (rounded down) exploiting Hermitian symmetry. The output is the reconstructed real-valued signal of length N along the transform axis. Any N is supported: an even N and the odd N+1 give the same number of bins, so turn on Odd output length to reconstruct an odd-length signal.
 
 			Supports float32 data type. Use the same axis value as the corresponding RealFft unit.
 
 			<Header>Usage</Header>
-			Use the Inverse Real Discrete Fourier Transform unit to reconstruct a real-valued signal from its frequency-domain representation, for example in overlap-add synthesis, spectral filtering, or any pipeline requiring a round-trip through RealFft.
+			Use the Inverse Real Fast Fourier Transform unit to reconstruct a real-valued signal from its frequency-domain representation, for example in overlap-add synthesis, spectral filtering, or any pipeline requiring a round-trip through RealFft.
 		</Description>
 
 		<Parameters>
