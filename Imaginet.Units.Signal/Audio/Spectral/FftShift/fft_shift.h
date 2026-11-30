@@ -3,11 +3,12 @@
 #pragma IMAGINET_INCLUDES_END
 
 
-// input array (any shape >= 2D)
+// input array (any shape >= 1D)
 // output array (shape = input.shape)
 // d0 = input.shape.step(axis)
 // d1 = input.shape.size(axis)
 // d2 = input.shape.slot(axis)
+// Rotates each slice by d1/2 like numpy.fft.fftshift, so odd sizes work too.
 #pragma IMAGINET_FRAGMENT_BEGIN "fft_shift_f32"
 static inline void fft_shift_f32(
     const float* restrict input, 
@@ -15,19 +16,19 @@ static inline void fft_shift_f32(
     int d0, int d1, int d2)
 {
     int d3 = d0 * d1;
-    int d1_div2 = d1 / 2;
+    int shift = d1 / 2;
 
     for (int k = 0; k < d2; k++)
     {
         for (int i = 0; i < d0; i++)
-        {                	           
-            for (int j = 0; j < d1_div2; j++)
+        {
+            for (int j = 0; j < d1 - shift; j++)
             {
-                // Shift assuming d1 is even
-                int index0 = j * d0 + i;
-                int index1 = index0 + d1_div2 * d0;
-                output[index0] = input[index1];
-                output[index1] = input[index0];
+                output[(j + shift) * d0 + i] = input[j * d0 + i];
+            }
+            for (int j = d1 - shift; j < d1; j++)
+            {
+                output[(j - d1 + shift) * d0 + i] = input[j * d0 + i];
             }
         }
         output += d3;
@@ -43,19 +44,19 @@ static inline void fft_shift_q31(
     int d0, int d1, int d2)
 {
     int d3 = d0 * d1;
-    int d1_div2 = d1 / 2;
+    int shift = d1 / 2;
 
     for (int k = 0; k < d2; k++)
     {
         for (int i = 0; i < d0; i++)
         {
-            for (int j = 0; j < d1_div2; j++)
+            for (int j = 0; j < d1 - shift; j++)
             {
-                // Shift assuming d1 is even
-                int index0 = j * d0 + i;
-                int index1 = index0 + d1_div2 * d0;
-                output[index0] = input[index1];
-                output[index1] = input[index0];
+                output[(j + shift) * d0 + i] = input[j * d0 + i];
+            }
+            for (int j = d1 - shift; j < d1; j++)
+            {
+                output[(j - d1 + shift) * d0 + i] = input[j * d0 + i];
             }
         }
         output += d3;
@@ -72,19 +73,19 @@ static inline void fft_shift_q15(
     int d0, int d1, int d2)
 {
     int d3 = d0 * d1;
-    int d1_div2 = d1 / 2;
+    int shift = d1 / 2;
 
     for (int k = 0; k < d2; k++)
     {
         for (int i = 0; i < d0; i++)
         {
-            for (int j = 0; j < d1_div2; j++)
+            for (int j = 0; j < d1 - shift; j++)
             {
-                // Shift assuming d1 is even
-                int index0 = j * d0 + i;
-                int index1 = index0 + d1_div2 * d0;
-                output[index0] = input[index1];
-                output[index1] = input[index0];
+                output[(j + shift) * d0 + i] = input[j * d0 + i];
+            }
+            for (int j = d1 - shift; j < d1; j++)
+            {
+                output[(j - d1 + shift) * d0 + i] = input[j * d0 + i];
             }
         }
         output += d3;

@@ -7,7 +7,7 @@ import numpy as np
 
 def cfft(input, output, axis):
     # Shape input to complex array. Assumes that the right most/outer dimension is the imaginary part.
-    input_complex = np.squeeze(input.view(dtype=np.complex64))
+    input_complex = input.view(dtype=np.complex64)[..., 0]
 
     # Compute FFT
     axis_complex = axis - 1

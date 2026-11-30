@@ -9,7 +9,7 @@
 			<Header>Description</Header>
 			Compute the one-dimensional Fast Fourier Transform along a specified axis for complex-valued input.
 			
-			This unit transforms complex data from time/spatial domain to frequency domain using the efficient FFT algorithm. Complex numbers are represented with rightmost dimension (axis 0) storing [real, imaginary] pairs, so this dimension must have size 2. Transform axis size must be a power of 2.
+			This unit transforms complex data from time/spatial domain to frequency domain using the efficient FFT algorithm. Complex numbers are represented with rightmost dimension (axis 0) storing [real, imaginary] pairs, so this dimension must have size 2. Any transform axis size is supported.
 			
 			Supports float32 data type only.
 
@@ -22,17 +22,27 @@
 
 		<Parameters>
 			<InputSocket name="input" description="Input complex-valued data with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs. Supports float32 data type only." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to perform FFT, enumerated from right to left. Must be greater than 0 (axis 0 is reserved for complex dimension). Size along this axis must be a power of 2." />
+			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to perform FFT, enumerated from right to left. Must be greater than 0 (axis 0 is reserved for complex dimension)." />
 
 			<OutputSocket name="output" type="input.type" shape="input.shape" description="Complex FFT output in frequency domain. Has the same shape as input." />
 
 			<Expression name="d0" value="input.shape.step(axis)" description="Stride along the transform axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the transform axis (must be power of 2)." />
+			<Expression name="d1" value="input.shape.size(axis)" description="Size of the transform axis." />
 			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slices orthogonal to the transform axis." />
+			<Expression name="is_pow2" value="(d1 &amp; d1 - 1)==0" description="True if transform size is power of 2 (Ooura implementation); otherwise pocketfft." />
 
 			<Expression name="temp_a" value="System.Tensor(input.type, 2 * d1)" description="Temporary input/output buffer for FFT computation." />
-			<Expression name="temp_ip" value="System.Tensor(System.Int32, Math.int(Math.sqrt(d1) + 2), true)" description="Work area for bit reversal operations." />
-			<Expression name="temp_w" value="System.Tensor(input.type, d1 / 2, true)" description="Cosine/sine lookup table for FFT twiddle factors." /> TODO: Move to flash?
+			<Expression name="temp_ip" value="System.Tensor(System.Int32, is_pow2 ? Math.int(Math.sqrt(d1) + 2) : 1, true)" description="Work area for bit reversal operations (Ooura implementation)." />
+			<Expression name="temp_w" value="System.Tensor(input.type, is_pow2 ? d1 / 2 : 1, true)" description="Cosine/sine lookup table for FFT twiddle factors (Ooura implementation)." /> TODO: Move to flash?
+
+			<Expression name="pfft_plan_size" description="Plan buffer size in floats (pocketfft implementation).">
+				is_pow2 ? 1 : System.Load("Imaginet.Units.Signal", "Imaginet.Units.Signal.PocketFftMemory").PlanFloats(d1, false)
+			</Expression>
+			<Expression name="pfft_scratch_size" description="Scratch buffer size in floats (pocketfft implementation).">
+				is_pow2 ? 1 : System.Load("Imaginet.Units.Signal", "Imaginet.Units.Signal.PocketFftMemory").ScratchFloats(d1, false)
+			</Expression>
+			<Expression name="pfft_plan" value="System.Tensor(System.Float32, pfft_plan_size, true)" description="FFT plan, built on first use (pocketfft implementation)." />
+			<Expression name="pfft_scratch" value="System.Tensor(System.Float32, pfft_scratch_size)" description="Scratch memory (pocketfft implementation)." />
 		</Parameters>
 
 		<Contracts>
@@ -40,11 +50,15 @@
 			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
 			<Assert test="axis &gt; 0" error="The first axis (axis 0) is the complex dimension, so Axis must be greater than 0, but it's {axis}." />
 			<Assert test="input.shape.size(0) == 2" error="The first axis (axis 0) is the complex dimension and must have size 2, but it's {input.shape.size(0)}." />
-			<Assert test="input.shape.size(axis) == Math.pow(2, Math.floor(Math.log(input.shape.size(axis), 2)))" error="The selected axis must have a size that's a power of two, but it's {input.shape.size(axis)}. Adjust the window size upstream so this axis is a power of two." />
 		</Contracts>
 
 		<Implementations>
 			<Implementation language="C" fragment="cfft_opt.h:cdft_ndim_f32" call="cdft_ndim_f32(input, output, d0, d1, d2, temp_ip, temp_w, temp_a)">
+				<Conditional value="is_pow2" />
+				<Conditional value="input.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="cfft_pocketfft_f32.h:cfft_pocketfft_f32" call="cfft_pocketfft_f32(input, output, d0, d1, d2, pfft_plan, pfft_plan_size, pfft_scratch, pfft_scratch_size, temp_a)">
+				<Conditional value="!is_pow2" />
 				<Conditional value="input.type == System.Float32" />
 			</Implementation>
 			<Implementation language="Python" fragment="cfft.py:cfft" call="cfft(input, output, axis)" />

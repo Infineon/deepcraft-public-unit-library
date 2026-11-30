@@ -9,7 +9,7 @@
 			<Header>Description</Header>
 			Compute the one-dimensional Inverse Fast Fourier Transform along a specified axis for a complex-valued half-spectrum, recovering a real-valued signal.
 
-			This unit is the inverse of the Real Discrete Fourier Transform unit. Input must be the complex half-spectrum produced by RealFft: a tensor whose rightmost dimension (axis 0) has size 2 storing [real, imaginary] pairs, and whose next axis (axis+1) has N/2+1 frequency bins exploiting Hermitian symmetry. The output is the reconstructed real-valued signal of length N along the transform axis. Transform axis size (N) must be a power of 2.
+			This unit is the inverse of the Real Discrete Fourier Transform unit. Input must be the complex half-spectrum produced by RealFft: a tensor whose rightmost dimension (axis 0) has size 2 storing [real, imaginary] pairs, and whose next axis (axis+1) has N/2+1 frequency bins (rounded down) exploiting Hermitian symmetry. The output is the reconstructed real-valued signal of length N along the transform axis. Any N is supported: an even N and the odd N+1 give the same number of bins, so turn on Odd output length to reconstruct an odd-length signal.
 
 			Supports float32 data type. Use the same axis value as the corresponding RealFft unit.
 
@@ -18,32 +18,48 @@
 		</Description>
 
 		<Parameters>
-			<InputSocket name="input" description="Input complex half-spectrum. Must be float32 with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs and N/2+1 frequency bins along axis+1." />
+			<InputSocket name="input" description="Input complex half-spectrum. Must be float32 with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs and N/2+1 frequency bins (rounded down) along axis+1." />
 			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to perform the inverse FFT, enumerated from right to left. Must match the axis used in the corresponding RealFft unit." />
+			<BoolOption name="odd_length" text="Odd output length" default="false" description="Reconstruct an odd-length signal of 2*(bins-1)+1 samples instead of the even 2*(bins-1). Turn on when the RealFft input had an odd size along the axis." />
 
-			<Expression name="n_bins" value="input.shape.size(axis+1)" description="Number of input frequency bins (N/2+1)." />
-			<Expression name="N" value="(n_bins - 1) * 2" description="Output signal length N = 2*(N/2+1-1)." />
+			<Expression name="n_bins" value="input.shape.size(axis+1)" description="Number of input frequency bins (N/2+1, rounded down)." />
+			<Expression name="N" value="(n_bins - 1) * 2 + (odd_length ? 1 : 0)" description="Output signal length." />
 
 			<Expression name="d0" value="input.shape.step(axis+1) / 2" description="Stride along the transform axis in the output real signal." />
 			<Expression name="d1" value="N" description="Size of the output transform axis." />
 			<Expression name="d2" value="input.shape.slot(axis+1)" description="Number of transforms (slices orthogonal to the transform axis)." />
+			<Expression name="use_ooura" value="d1 &gt;= 2 &amp;&amp; (d1 &amp; d1 - 1)==0" description="True if the Ooura implementation handles this size (a power of two from 2); otherwise pocketfft." />
 
 			<OutputSocket name="output" type="input.type" shape="input.shape.remove(0).replace(axis, N)" shift="input.shift - d1.log(2).floor" description="Reconstructed real-valued signal of length N along the transform axis." />
 
-			<Expression name="temp_ip" value="System.Tensor(System.Int32, Math.int(Math.sqrt(d1) + 2), true)" description="Work area for bit reversal operations." />
-			<Expression name="temp_w" value="System.Tensor(input.type, Math.int(d1/2) + 2, true)" description="Cosine/sine lookup table." />
+			<Expression name="temp_ip" value="System.Tensor(System.Int32, use_ooura ? Math.int(Math.sqrt(d1) + 2) : 1, true)" description="Work area for bit reversal operations (Ooura implementation)." />
+			<Expression name="temp_w" value="System.Tensor(input.type, use_ooura ? Math.int(d1/2) + 2 : 1, true)" description="Cosine/sine lookup table (Ooura implementation)." />
 			<Expression name="temp_a" value="System.Tensor(input.type, d1 * 2 + 2)" description="Temporary buffer for IFFT computation." />
+
+			<Expression name="pfft_plan_size" description="Plan buffer size in floats (pocketfft implementation).">
+				use_ooura ? 1 : System.Load("Imaginet.Units.Signal", "Imaginet.Units.Signal.PocketFftMemory").PlanFloats(d1, true)
+			</Expression>
+			<Expression name="pfft_scratch_size" description="Scratch buffer size in floats (pocketfft implementation).">
+				use_ooura ? 1 : System.Load("Imaginet.Units.Signal", "Imaginet.Units.Signal.PocketFftMemory").ScratchFloats(d1, true)
+			</Expression>
+			<Expression name="pfft_plan" value="System.Tensor(System.Float32, pfft_plan_size, true)" description="FFT plan, built on first use (pocketfft implementation)." />
+			<Expression name="pfft_scratch" value="System.Tensor(System.Float32, pfft_scratch_size)" description="Scratch memory (pocketfft implementation)." />
 		</Parameters>
 
 		<Contracts>
 			<Assert test="input.type == System.Float32" error="Input tensor must be Float32, but it's {input.type}. Add a Cast unit before this one to convert it." />
 			<Assert test="input.shape.size(0) == 2" error="Rightmost dimension (axis 0) must have size 2 (complex [real, imaginary] pairs), but it's {input.shape.size(0)}." />
 			<Assert test="axis+1 &lt; input.shape.count" error="Axis + 1 must be less than the number of input dimensions ({input.shape.count}), but Axis is {axis}. Reduce Axis or increase input dimensions." />
-			<Assert test="N == Math.pow(2, Math.floor(Math.log(N, 2)))" error="Output signal length N must be a power of two, but it's {N}. Adjust N so it's a power of two." />
+			<Assert test="N &gt;= 1" error="The input has 1 frequency bin, so the output signal would be empty. Turn on Odd output length to reconstruct 1 sample, or give the input more bins." />
 		</Contracts>
 
 		<Implementations>
 			<Implementation language="C" fragment="irfft_libfft_f32.h:irfft_libfft_f32" call="irfft_libfft_f32(input, output, d0, d1, d2, temp_ip, temp_w, temp_a)">
+				<Conditional value="use_ooura" />
+				<Conditional value="input.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="irfft_pocketfft_f32.h:irfft_pocketfft_f32" call="irfft_pocketfft_f32(input, output, d0, d1, d2, pfft_plan, pfft_plan_size, pfft_scratch, pfft_scratch_size, temp_a)">
+				<Conditional value="!use_ooura" />
 				<Conditional value="input.type == System.Float32" />
 			</Implementation>
 		</Implementations>
