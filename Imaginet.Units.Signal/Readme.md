@@ -19,7 +19,9 @@ Units that modulate the input signal in the time domain before transforming it i
 The 'Transforms' directory contains general-purpose units that convert signals from the time domain to the frequency domain:
 - Dct: Implements the Discrete Cosine Transform
 - Fft: Implements the Fast Fourier Transform (complex input/output)
+- Fft2D: Applies the Fast Fourier Transform over two axes (2D FFT, complex input/output)
 - RealFft: Implements the Fast Fourier Transform for real numbers only
+- IRealFft: Implements the inverse of RealFft, recovering a real-valued signal
 
 ## Filters
 The 'Filters' directory contains basic time-domain filtering operations:
