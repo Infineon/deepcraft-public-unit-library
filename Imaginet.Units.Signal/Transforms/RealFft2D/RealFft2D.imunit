@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.RealFft2D">
+		<DisplayName>2D Real Fast Fourier Transform</DisplayName>
+		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Compute the two-dimensional 2D real FFT (Fast Fourier Transform) over two axes of real-valued input.
+
+			This compound unit applies the Real Fast Fourier Transform along First Axis, keeping N/2+1 frequency bins (rounded down) there, and then the Fast Fourier Transform along Second Axis. This gives the same result as numpy.fft.rfft2 with the real transform on First Axis. Output format is complex with a new rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs, so every input axis moves up by one in the output. Any size is supported along either axis.
+
+			Supports float32 data type only.
+
+			<Header>Usage</Header>
+			Use the 2D Real Fast Fourier Transform unit for two-dimensional spectra of real signals, such as a range-Doppler map from a radar frame of [chirps, samples] (the defaults: range on axis 0, Doppler on axis 1), or the frequency content of a grayscale image.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="node_0" x="0" y="200" enabled="true" name="Input" param="input">
+				<Description>Real-valued input with at least 2 dimensions. Supports float32 data type only.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="node_1" x="0" y="350" enabled="true" name="First Axis" param="axis_a">
+				<Description>Axis transformed with the real FFT, enumerated from right to left. The output keeps N/2+1 frequency bins (rounded down) along this axis.</Description>
+				<DefaultValue>0</DefaultValue>
+				<MinValue>0</MinValue>
+				<MaxValue>9</MaxValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="node_2" x="0" y="450" enabled="true" name="Second Axis" param="axis_b">
+				<Description>Axis transformed with the full complex FFT, enumerated from right to left. Must be different from First Axis.</Description>
+				<DefaultValue>1</DefaultValue>
+				<MinValue>0</MinValue>
+				<MaxValue>9</MaxValue>
+			</Int32OptionNode>
+			<AssertNode id="node_3" x="250" y="50" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+					<Input param="AxisA" type="Integer" />
+					<Input param="AxisB" type="Integer" />
+				</Inputs>
+				<Tests>
+					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
+					<Test assert="AxisA == AxisB" error="First Axis and Second Axis are both {AxisA}. Choose two different axes." />
+					<Test assert="AxisA &lt; 0 || AxisB &lt; 0" error="First Axis and Second Axis must be 0 or greater, but they're {AxisA} and {AxisB}." />
+					<Test assert="AxisA &gt;= Input.shape.count || AxisB &gt;= Input.shape.count" error="First Axis and Second Axis must be less than the number of input dimensions ({Input.shape.count}), but they're {AxisA} and {AxisB}. Update the axes, or give the input more dimensions." />
+				</Tests>
+			</AssertNode>
+			<ExpressionNode id="node_4" x="300" y="450" enabled="true" name="Second Axis In Complex Output">
+				<Expression type="Integer" output="Output">AxisB + 1</Expression>
+				<Input param="AxisB" type="Integer" />
+			</ExpressionNode>
+			<UnitNode id="node_5" x="300" y="200" enabled="true" name="Real FFT Along First Axis" unit="Imaginet.Units.Signal.RealFft">
+				<Int32Argument param="axis">0</Int32Argument>
+			</UnitNode>
+			<UnitNode id="node_6" x="550" y="200" enabled="true" name="FFT Along Second Axis" unit="Imaginet.Units.Signal.Fft">
+				<Int32Argument param="axis">2</Int32Argument>
+			</UnitNode>
+			<TensorOutputNode id="node_7" param="output" x="800" y="200" enabled="true" name="Output">
+				<Description>Complex 2D spectrum: the input shape with First Axis reduced to N/2+1 bins (rounded down) and a new rightmost dimension of size 2 storing [real, imaginary] pairs.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection>
+				<Source node="node_0" param="value" />
+				<Target node="node_5" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="node_5" param="output" />
+				<Target node="node_6" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="node_6" param="output" />
+				<Target node="node_7" param="value" />
+			</Connection>
+			<Connection>
+				<Source node="node_1" param="value" />
+				<Target node="node_5" param="axis" />
+			</Connection>
+			<Connection>
+				<Source node="node_2" param="value" />
+				<Target node="node_4" param="AxisB" />
+			</Connection>
+			<Connection>
+				<Source node="node_4" param="output" />
+				<Target node="node_6" param="axis" />
+			</Connection>
+			<Connection>
+				<Source node="node_0" param="value" />
+				<Target node="node_3" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="node_1" param="value" />
+				<Target node="node_3" param="AxisA" />
+			</Connection>
+			<Connection>
+				<Source node="node_2" param="value" />
+				<Target node="node_3" param="AxisB" />
+			</Connection>
+		</Connections>
+	</Compound>
+</Imaginet>
