@@ -1,0 +1,62 @@
+#pragma IMAGINET_INCLUDES_BEGIN
+#include <math.h>
+#pragma IMAGINET_INCLUDES_END
+
+#pragma IMAGINET_FRAGMENT_BEGIN "radar_cfar_common"
+#define RADAR_CFAR_MAX_TARGETS 16
+
+// The strongest detections so far, strongest first.
+typedef struct radar_cfar_targets
+{
+    int count;
+    int cell[RADAR_CFAR_MAX_TARGETS];
+    float power[RADAR_CFAR_MAX_TARGETS];
+} radar_cfar_targets;
+
+static void radar_cfar_keep_strongest(radar_cfar_targets* targets, int max_targets, int cell, float power)
+{
+    int count = targets->count;
+    if (count == max_targets)
+    {
+        if (power <= targets->power[count - 1])
+            return;
+        count--;
+    }
+
+    int position = count;
+    while (position > 0 && targets->power[position - 1] < power)
+    {
+        targets->power[position] = targets->power[position - 1];
+        targets->cell[position] = targets->cell[position - 1];
+        position--;
+    }
+
+    targets->power[position] = power;
+    targets->cell[position] = cell;
+    targets->count = count + 1;
+}
+
+// Adds second * conj(first) for one cell; first and second point at [re, im] pairs.
+static void radar_accumulate_cross(const float* first, const float* second, float* cross_re, float* cross_im)
+{
+    *cross_re += second[0] * first[0] + second[1] * first[1];
+    *cross_im += second[1] * first[0] - second[0] * first[1];
+}
+
+// Angle of arrival in degrees from the summed cross product second * conj(first).
+// Positive when the wave reaches the second antenna with a leading phase:
+// phase(second) - phase(first) = 2 * pi * spacing * sin(angle).
+static float radar_angle_of_arrival_deg(float cross_re, float cross_im, float spacing_wavelengths, float offset_deg)
+{
+    if (cross_re == 0.0f && cross_im == 0.0f)
+        return NAN;
+
+    float s = atan2f(cross_im, cross_re) / (6.28318530718f * spacing_wavelengths);
+    if (s > 1.0f)
+        s = 1.0f;
+    if (s < -1.0f)
+        s = -1.0f;
+
+    return asinf(s) * 57.2957795131f + offset_deg;
+}
+#pragma IMAGINET_FRAGMENT_END

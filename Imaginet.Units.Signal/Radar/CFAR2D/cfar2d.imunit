@@ -4,71 +4,77 @@
     <DisplayName>CFAR 2D</DisplayName>
     <DisplayPath>/Signal Processing/Sensor Packages/Radar</DisplayPath>
 
-	<Description>
-		<Header>Description</Header>
-		Detect radar targets using a two-dimensional Cell-Averaging Constant False Alarm Rate (CFAR) algorithm that analyzes both range and Doppler dimensions simultaneously.
-		
-		This unit implements a 2D CFAR detection algorithm that identifies targets in radar data by comparing each cell's signal strength to an adaptive threshold computed from a two-dimensional grid of surrounding reference cells. Unlike the 1D version, this algorithm analyzes the range-Doppler map holistically, providing more robust detection in complex scenarios.
-		
-		The input tensor must have shape [count_chirps, count_samples, count_antennas]. For each cell under test (CUT), the algorithm:
-		1. Computes a noise estimate by averaging reference cells in a 2D rectangular window (excluding gap cells).
-		2. Calculates a detection threshold by scaling the noise estimate with a bias factor.
-		3. Identifies cells exceeding the threshold as potential targets.
-		4. Returns the top N targets (user-specified) with their range and Doppler indices, plus optional amplitudes.
-		
-		Antenna data can be combined using either average or maximum mode. Separate gap cell parameters for range and Doppler dimensions prevent target energy from contaminating the noise estimate. The 2D approach provides superior rejection of clutter and interference compared to sequential 1D processing.
-		
-		Supports float32 data type only.
+    <Description>
+      <Header>Description</Header>
+      Detect radar targets in a range-Doppler map with Cell-Averaging Constant False Alarm Rate (CFAR) detection, and estimate each target's angle of arrival.
 
-		<Header>Usage</Header>
-		Use the CFAR 2D unit in advanced radar signal processing pipelines when you need simultaneous range-Doppler target detection with superior clutter rejection and constant false alarm rate maintenance.
-	</Description>
+      The input is the complex range-Doppler cube [chirps, range bins, antennas, 2] that the 2D Real Fast Fourier Transform outputs from a [chirps, samples, antennas] radar frame with its default axes. Connect it directly; CFAR computes the power itself.
+
+      For every cell, the unit:
+      1. Sums the power over all antennas.
+      2. Keeps the cell only if it is stronger than its 8 neighbours, so each target gives one detection.
+      3. Estimates the noise as the mean power of the reference cells around it, skipping the guard cells next to it. The Doppler axis wraps around, so every velocity is tested, including stationary targets. At the range edges, the reference cells that exist are used.
+      4. Detects the cell when its power is more than Threshold (dB) above that noise.
+
+      The strongest detections come out as rows, strongest first: range bin, Doppler bin, power in dB, then azimuth and elevation in degrees. The Doppler bin is signed: 0 is stationary, positive and negative bins are opposite directions. Rows without a target are NaN.
+
+      Angles come from the phase difference between two antennas: angle = asin(phase difference / (2 pi x Antenna Spacing)), plus the offset. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 0, elevation from antennas 2 and 1, half a wavelength apart. Set an antenna to -1 to leave that angle out.
+
+      Supports float32 data type only.
+
+      <Header>Usage</Header>
+      Use the CFAR 2D unit to find moving and stationary radar targets and where they are: Radar, then 2D Real Fast Fourier Transform, then CFAR 2D.
+    </Description>
 
     <Parameters>
-      <InputSocket name="input" pipe="data" description="Input radar data tensor with shape [count_chirps, count_samples, count_antennas]. Supports float32 data type only." />
-      <Expression name="count" value="input.shape.flat" description="Total number of elements in the input tensor." />
-	  <Expression name="count_antennas" value="input.shape.size(0)" description="Number of antenna channels in the radar array." />
-	  <Expression name="count_samples" value="input.shape.size(1)" description="Number of range samples per chirp." />
-	  <Expression name="count_chirps" value="input.shape.size(2)" description="Number of chirps in the radar frame." />
-	  <Int32Option name="num_targets" ui="textbox" text="Number of targets" description="Maximum number of targets to detect and output (1-3). The algorithm returns the strongest targets based on signal strength." default="1">
- 		<OneOf>
-		<Item text="1">1</Item>
-		<Item text="2">2</Item>
-		<Item text="3">3</Item>
-	</OneOf>
-	  </Int32Option>
+      <InputSocket name="input" pipe="data" description="Complex range-Doppler cube [chirps, range bins, antennas, 2] from the 2D Real Fast Fourier Transform. Supports float32 data type only." />
+      <Expression name="count_antennas" value="input.shape.size(1)" description="Number of antennas." />
+      <Expression name="count_range" value="input.shape.size(2)" description="Number of range bins." />
+      <Expression name="count_chirps" value="input.shape.size(3)" description="Number of Doppler bins (chirps)." />
 
-	   <Int32Option name="antenna_mode" ui="textbox" text="Antenna Mode" description="Specifies how multi-antenna data is combined. Average mode computes the mean across antennas, Max mode selects the strongest antenna signal.">
- 		<OneOf>
-		<Item text="Average">0</Item>
-		<Item text="Max">1</Item>
-	</OneOf>
-	   </Int32Option>
+      <Int32Option name="num_targets" min="1" max="16" default="3" ui="textbox" text="Number of Targets" description="Maximum number of targets to output (1-16), strongest first. Rows without a target are NaN." />
+      <DoubleOption name="threshold_db" default="12" ui="textbox" text="Threshold (dB)" description="How far above the local noise estimate, in dB, a cell's power must be to count as a target. Higher values give fewer false detections but miss weaker targets." />
+      <Int32Option name="reference_range" min="0" default="4" ui="textbox" text="Reference Cells Range" description="Number of cells on each side of the tested cell along range used to estimate the noise." />
+      <Int32Option name="guard_range" min="0" default="2" ui="textbox" text="Guard Cells Range" description="Number of cells on each side of the tested cell along range left out of the noise estimate, so the target's own energy does not raise it." />
+      <Int32Option name="reference_doppler" min="0" default="4" ui="textbox" text="Reference Cells Doppler" description="Number of cells on each side of the tested cell along Doppler used to estimate the noise." />
+      <Int32Option name="guard_doppler" min="0" default="2" ui="textbox" text="Guard Cells Doppler" description="Number of cells on each side of the tested cell along Doppler left out of the noise estimate." />
+      <Int32Option name="min_range_bin" min="0" default="1" ui="textbox" text="Minimum Range Bin" description="Range bins below this are ignored, both as targets and in the noise estimate. Bin 0 holds the frame's DC offset; raise this to also skip leakage close to the radar." />
 
-	  <Int32Option name="window_size_range" default="8" ui="textbox" text="Reference Cells Range" description="Number of reference cells on each side of the CUT in the range dimension. Larger values provide more robust noise estimation but reduce spatial resolution." />
-	  <Int32Option name="window_size_doppler" default="8" ui="textbox" text="Reference Cells Doppler" description="Number of reference cells on each side of the CUT in the Doppler dimension. Larger values provide more robust noise estimation but reduce velocity resolution." />
-	  <Int32Option name="gap_cells_range" default="2" ui="textbox" text="Gap Cells Range" description="Number of guard cells on each side of the CUT in the range dimension. Prevents target energy from contaminating the noise estimate." />
-	  <Int32Option name="gap_cells_doppler" default="2" ui="textbox" text="Gap Cells Doppler" description="Number of guard cells on each side of the CUT in the Doppler dimension. Prevents target energy from contaminating the noise estimate." />
-	  <DoubleOption name="bias" default="1.5" ui="textbox" text="Bias" description="Scaling factor applied to the noise estimate to compute the detection threshold. Higher values reduce false alarms but may miss weak targets." />
-	  <BoolOption name="output_amplitude" text="Output Amplitude" description="If true, outputs range index, Doppler index, and amplitude for each target. If false, outputs only range and Doppler indices." default="false" />
+      <Int32Option name="azimuth_first" min="-1" default="2" ui="textbox" text="Azimuth First Antenna" description="First antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
+      <Int32Option name="azimuth_second" min="-1" default="0" ui="textbox" text="Azimuth Second Antenna" description="Second antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
+      <Int32Option name="elevation_first" min="-1" default="2" ui="textbox" text="Elevation First Antenna" description="First antenna of the pair that measures elevation, or -1 to leave elevation out." />
+      <Int32Option name="elevation_second" min="-1" default="1" ui="textbox" text="Elevation Second Antenna" description="Second antenna of the pair that measures elevation, or -1 to leave elevation out." />
+      <DoubleOption name="antenna_spacing" default="0.5" ui="textbox" text="Antenna Spacing (wavelengths)" description="Distance between the antennas of each pair, in wavelengths. 0.5 or less gives one unambiguous angle." />
+      <DoubleOption name="azimuth_offset" default="0" ui="textbox" text="Azimuth Offset (degrees)" description="Added to every azimuth to calibrate the board: the azimuth the unit reports for a target straight ahead, negated." />
+      <DoubleOption name="elevation_offset" default="0" ui="textbox" text="Elevation Offset (degrees)" description="Added to every elevation to calibrate the board: the elevation the unit reports for a target straight ahead, negated." />
 
-      <OutputSocket name="output" pipe="data" type="input.type" shape="System.Shape((output_amplitude ? 3 : 2)*num_targets)" description="Output tensor containing detected target information. Format: [range1, doppler1, amplitude1, range2, doppler2, amplitude2, ...] if output_amplitude is true, or [range1, doppler1, range2, doppler2, ...] if false." />
+      <Expression name="has_azimuth" value="azimuth_first &gt;= 0" description="True when azimuth is estimated." />
+      <Expression name="has_elevation" value="elevation_first &gt;= 0" description="True when elevation is estimated." />
+      <Expression name="columns" value="3 + (has_azimuth ? 1 : 0) + (has_elevation ? 1 : 0)" description="Values per target row." />
+      <Expression name="labels" value="has_azimuth ? (has_elevation ? 'range,doppler,power_db,azimuth,elevation' : 'range,doppler,power_db,azimuth') : (has_elevation ? 'range,doppler,power_db,elevation' : 'range,doppler,power_db')" description="Names of the values in a target row." />
+
+      <OutputSocket name="output" pipe="data" type="System.Float32" shape="System.Shape(num_targets, columns).withLabels(0, labels)" description="One row per target, strongest first: range bin, signed Doppler bin, power in dB, then azimuth and elevation in degrees when enabled. Rows without a target are NaN." />
+
+      <Expression name="power" value="System.Tensor(System.Float32, count_chirps * count_range)" description="Scratch buffer for the power map." />
     </Parameters>
 
-	<Contracts>
-		<Assert test="bias >= 0" error="Bias must be 0 or greater, but it's {bias}." />
-		<Assert test="window_size_range >= 0" error="Reference Cells Range must be 0 or greater, but it's {window_size_range}." />
-		<Assert test="window_size_doppler >= 0" error="Reference Cells Doppler must be 0 or greater, but it's {window_size_doppler}." />
-		<Assert test="gap_cells_range >= 0" error="Gap Cells Range must be 0 or greater, but it's {gap_cells_range}." />
-		<Assert test="gap_cells_doppler >= 0" error="Gap Cells Doppler must be 0 or greater, but it's {gap_cells_doppler}." />
-		<Assert test="input.shape.count == 3" error="Input must have shape [Chirps, Samples, Antennas], but it has shape {input.shape}." />
-	</Contracts>
+    <Contracts>
+      <Assert test="input.type == System.Float32" error="Input tensor must be Float32, but it's {input.type}. Add a Cast unit before this one to convert it." />
+      <Assert test="input.shape.count == 4 &amp;&amp; input.shape.size(0) == 2" error="CFAR 2D needs the complex range-Doppler cube [chirps, range bins, antennas, 2], but the input has shape {input.shape}. Connect a 2D Real Fast Fourier Transform before this node; CFAR now computes the power itself, so remove any magnitude node in between." />
+      <Assert test="num_targets &gt;= 1 &amp;&amp; num_targets &lt;= 16" error="Number of Targets must be between 1 and 16, but it's {num_targets}." />
+      <Assert test="reference_range &gt;= 0 &amp;&amp; guard_range &gt;= 0 &amp;&amp; reference_doppler &gt;= 0 &amp;&amp; guard_doppler &gt;= 0" error="Reference and guard cell counts must be 0 or greater. Update the cell options." />
+      <Assert test="reference_range + reference_doppler &gt;= 1" error="Both Reference Cells options are 0, so there is nothing to estimate the noise from. Set at least one of them to 1 or more." />
+      <Assert test="2 * (guard_doppler + reference_doppler) + 1 &lt;= count_chirps" error="The Doppler window (Guard Cells Doppler + Reference Cells Doppler on each side, plus the tested cell) is {2 * (guard_doppler + reference_doppler) + 1} cells, but the input has {count_chirps} Doppler bins. Reduce the Doppler cell options." />
+      <Assert test="min_range_bin &gt;= 0 &amp;&amp; min_range_bin &lt; count_range" error="Minimum Range Bin must be between 0 and {count_range - 1}, but it's {min_range_bin}." />
+      <Assert test="(azimuth_first == -1 &amp;&amp; azimuth_second == -1) || (azimuth_first &gt;= 0 &amp;&amp; azimuth_first &lt; count_antennas &amp;&amp; azimuth_second &gt;= 0 &amp;&amp; azimuth_second &lt; count_antennas &amp;&amp; azimuth_first != azimuth_second)" error="The azimuth antennas ({azimuth_first} and {azimuth_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave azimuth out." />
+      <Assert test="(elevation_first == -1 &amp;&amp; elevation_second == -1) || (elevation_first &gt;= 0 &amp;&amp; elevation_first &lt; count_antennas &amp;&amp; elevation_second &gt;= 0 &amp;&amp; elevation_second &lt; count_antennas &amp;&amp; elevation_first != elevation_second)" error="The elevation antennas ({elevation_first} and {elevation_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave elevation out." />
+      <Assert test="antenna_spacing &gt; 0 &amp;&amp; antenna_spacing &lt;= 0.5" error="Antenna Spacing must be more than 0 and at most 0.5 wavelengths, but it's {antenna_spacing}. Above 0.5, more than one angle fits the same phase difference." />
+    </Contracts>
 
-	<Implementations>
-      <Implementation language="C" fragment="cfar2d.h:cfar_2d_f32" call="cfar_2d_f32(input, output, antenna_mode, window_size_range, window_size_doppler, gap_cells_range, gap_cells_doppler, bias, num_targets, count_antennas, count_samples, count_chirps, output_amplitude)">
+    <Implementations>
+      <Implementation language="C" fragment="cfar2d.h:cfar_2d_f32" call="cfar_2d_f32(input, output, power, count_chirps, count_range, count_antennas, num_targets, threshold_db, reference_range, guard_range, reference_doppler, guard_doppler, min_range_bin, azimuth_first, azimuth_second, elevation_first, elevation_second, antenna_spacing, azimuth_offset, elevation_offset)">
         <Conditional value="input.type == System.Float32" />
       </Implementation>
     </Implementations>
-
-	</Unit>
+  </Unit>
 </Imaginet>

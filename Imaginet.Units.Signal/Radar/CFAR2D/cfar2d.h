@@ -1,113 +1,130 @@
 #pragma IMAGINET_INCLUDES_BEGIN
-#include <stdint.h>
 #include <math.h>
 #pragma IMAGINET_INCLUDES_END
 
 #pragma IMAGINET_FRAGMENT_BEGIN "cfar_2d_f32"
-static inline void cfar_2d_f32(const float* restrict input, float* restrict output, int antenna_mode, int window_size_range, int window_size_doppler, int gap_cells_range, int gap_cells_doppler, float bias, int num_targets, int count_antennas, int count_samples, int count_chirps, int output_amplitude)
+#pragma IMAGINET_FRAGMENT_DEPENDENCY "../radar_cfar_common.h:radar_cfar_common"
+// input:  complex range-Doppler cube [chirps, range_bins, antennas, 2]
+// output: [num_targets, columns]; each row is range bin, signed Doppler bin, power in dB,
+//         then azimuth and elevation in degrees when enabled. Rows without a target are NaN.
+// power:  scratch [chirps * range_bins]
+// Antenna indices of -1 turn that angle off.
+static inline void cfar_2d_f32(
+    const float* restrict input,
+    float* restrict output,
+    float* restrict power,
+    int chirps, int range_bins, int antennas,
+    int num_targets, float threshold_db,
+    int reference_range, int guard_range, int reference_doppler, int guard_doppler,
+    int min_range_bin,
+    int azimuth_first, int azimuth_second, int elevation_first, int elevation_second,
+    float spacing_wavelengths, float azimuth_offset_deg, float elevation_offset_deg)
 {
-    // Initialize tracking arrays for top targets
-    float max_values[3] = { 0.0f };
-    int max_range_indices[3] = { -1, -1, -1 };
-    int max_doppler_indices[3] = { -1, -1, -1 };
+    int cells = chirps * range_bins;
+    for (int cell = 0; cell < cells; cell++)
+    {
+        const float* x = input + cell * antennas * 2;
+        float sum = 0.0f;
+        for (int a = 0; a < antennas; a++)
+            sum += x[2 * a] * x[2 * a] + x[2 * a + 1] * x[2 * a + 1];
+        power[cell] = sum;
+    }
 
-    // Define processing bounds
-    int range_start = gap_cells_range + window_size_range;
-    int range_limit = count_samples - gap_cells_range - window_size_range;
-    int doppler_start = gap_cells_doppler + window_size_doppler;
-    int doppler_limit = count_chirps - gap_cells_doppler - window_size_doppler;
+    float threshold_factor = powf(10.0f, threshold_db / 10.0f);
+    int reach_doppler = guard_doppler + reference_doppler;
+    int reach_range = guard_range + reference_range;
+    radar_cfar_targets targets = { 0 };
 
-    // Process all cells in the 2D range-Doppler map
-    for (int doppler = doppler_start; doppler < doppler_limit; doppler++) {
-        for (int range = range_start; range < range_limit; range++) {
-            // Get cell value (average or max across antennas)
-            float cell_value = 0.0f;
-            float antenna_values[4] = { 0.0f }; // Store values for each antenna
+    for (int d = 0; d < chirps; d++)
+    {
+        for (int r = min_range_bin; r < range_bins; r++)
+        {
+            int cell = d * range_bins + r;
+            float p = power[cell];
 
-            // Average mode
-            if (antenna_mode == 0) {
-                for (int k = 0; k < count_antennas; k++) {
-                    antenna_values[k] = input[doppler * count_samples * count_antennas + range * count_antennas + k];
-                    cell_value += antenna_values[k];
-                }
-                cell_value /= count_antennas;
-            }
-
-            // Max mode
-            else {
-                for (int k = 0; k < count_antennas; k++) {
-                    float val = input[doppler * count_samples * count_antennas + range * count_antennas + k];
-                    antenna_values[k] = val;
-                    cell_value = (val > cell_value) ? val : cell_value;
-                }
-            }
-
-            // Calculate 2D reference window average
-            float window_sum = 0.0f;
-            int window_count = 0;
-
-            // Sum all reference cells in the 2D window (excluding gap cells around CUT)
-            // Iterate through all cells in the reference window
-            for (int d_offset = -window_size_doppler - gap_cells_doppler; d_offset <= window_size_doppler + gap_cells_doppler; d_offset++) {
-                for (int r_offset = -window_size_range - gap_cells_range; r_offset <= window_size_range + gap_cells_range; r_offset++) {
-                    // Skip the gap cells around the CUT (center cell)
-                    if (abs(d_offset) <= gap_cells_doppler && abs(r_offset) <= gap_cells_range) {
+            // One detection per target: the cell must beat its neighbours. Doppler wraps
+            // around; equal powers go to the lower cell index so a plateau gives one peak.
+            int is_peak = 1;
+            for (int dd = -1; dd <= 1 && is_peak; dd++)
+            {
+                int nd = (d + dd + chirps) % chirps;
+                for (int dr = -1; dr <= 1; dr++)
+                {
+                    int nr = r + dr;
+                    if (nr < min_range_bin || nr >= range_bins)
                         continue;
-                    }
-
-                    int ref_doppler = doppler + d_offset;
-                    int ref_range = range + r_offset;
-
-                    // Check bounds
-                    if (ref_doppler >= 0 && ref_doppler < count_chirps && ref_range >= 0 && ref_range < count_samples) {
-                        for (int k = 0; k < count_antennas; k++) {
-                            window_sum += input[ref_doppler * count_samples * count_antennas + ref_range * count_antennas + k];
-                            window_count++;
-                        }
-                    }
-                }
-            }
-
-            // Apply CFAR threshold
-            float threshold = (window_sum / window_count) * bias;
-            if (cell_value > threshold) {
-                // Insert into sorted top targets array if qualifies
-                for (int k = 0; k < num_targets; k++) {
-                    if (cell_value > max_values[k]) {
-                        // Shift lower values down
-                        for (int m = num_targets - 1; m > k; m--) {
-                            max_values[m] = max_values[m - 1];
-                            max_range_indices[m] = max_range_indices[m - 1];
-                            max_doppler_indices[m] = max_doppler_indices[m - 1];
-                        }
-                        max_values[k] = cell_value;
-                        max_range_indices[k] = range;
-                        max_doppler_indices[k] = doppler;
+                    int neighbour = nd * range_bins + nr;
+                    if (neighbour == cell)
+                        continue;
+                    float q = power[neighbour];
+                    if (q > p || (q == p && neighbour < cell))
+                    {
+                        is_peak = 0;
                         break;
                     }
                 }
             }
-        }
-    }
+            if (!is_peak)
+                continue;
 
-    // Fill output array: [range_idx1, doppler_idx1, value1, range_idx2, doppler_idx2, value2, ...] if amplitude enabled, or [range_idx1, doppler_idx1, range_idx2, doppler_idx2, ...] if disabled
-    int target_count = 0;
-    int stride = (output_amplitude == 1) ? 3 : 2;  // 3 elements per target if amplitude enabled, 2 if disabled
-
-    for (int i = 0; i < num_targets; i++) {
-        if (max_range_indices[i] >= 0 && max_doppler_indices[i] >= 0) {
-            output[target_count * stride] = (float)max_range_indices[i];
-            output[target_count * stride + 1] = (float)max_doppler_indices[i];
-            if (output_amplitude == 1) {
-                output[target_count * stride + 2] = max_values[i];
+            float noise_sum = 0.0f;
+            int noise_count = 0;
+            for (int dd = -reach_doppler; dd <= reach_doppler; dd++)
+            {
+                int nd = ((d + dd) % chirps + chirps) % chirps;
+                int in_doppler_guard = dd >= -guard_doppler && dd <= guard_doppler;
+                for (int dr = -reach_range; dr <= reach_range; dr++)
+                {
+                    if (in_doppler_guard && dr >= -guard_range && dr <= guard_range)
+                        continue;
+                    int nr = r + dr;
+                    if (nr < min_range_bin || nr >= range_bins)
+                        continue;
+                    noise_sum += power[nd * range_bins + nr];
+                    noise_count++;
+                }
             }
-            target_count++;
+            if (noise_count == 0)
+                continue;
+
+            if (p > threshold_factor * noise_sum / (float)noise_count)
+                radar_cfar_keep_strongest(&targets, num_targets, cell, p);
         }
     }
 
-    // Zero out remaining output if fewer targets found
-    for (int i = target_count * stride; i < num_targets * stride; i++) {
-        output[i] = 0.0f;
+    int columns = 3 + (azimuth_first >= 0) + (elevation_first >= 0);
+    for (int t = 0; t < num_targets; t++)
+    {
+        float* row = output + t * columns;
+        if (t >= targets.count)
+        {
+            for (int c = 0; c < columns; c++)
+                row[c] = NAN;
+            continue;
+        }
+
+        int cell = targets.cell[t];
+        int d = cell / range_bins;
+        int r = cell % range_bins;
+        const float* x = input + cell * antennas * 2;
+
+        row[0] = (float)r;
+        row[1] = (float)(d < (chirps + 1) / 2 ? d : d - chirps);
+        row[2] = 10.0f * log10f(targets.power[t]);
+
+        int c = 3;
+        if (azimuth_first >= 0)
+        {
+            float cross_re = 0.0f, cross_im = 0.0f;
+            radar_accumulate_cross(x + 2 * azimuth_first, x + 2 * azimuth_second, &cross_re, &cross_im);
+            row[c++] = radar_angle_of_arrival_deg(cross_re, cross_im, spacing_wavelengths, azimuth_offset_deg);
+        }
+        if (elevation_first >= 0)
+        {
+            float cross_re = 0.0f, cross_im = 0.0f;
+            radar_accumulate_cross(x + 2 * elevation_first, x + 2 * elevation_second, &cross_re, &cross_im);
+            row[c++] = radar_angle_of_arrival_deg(cross_re, cross_im, spacing_wavelengths, elevation_offset_deg);
+        }
     }
 }
 #pragma IMAGINET_FRAGMENT_END
