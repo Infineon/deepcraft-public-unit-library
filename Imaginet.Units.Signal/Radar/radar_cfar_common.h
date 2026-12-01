@@ -59,4 +59,40 @@ static float radar_angle_of_arrival_deg(float cross_re, float cross_im, float sp
 
     return asinf(s) * 57.2957795131f + offset_deg;
 }
+
+// Remove Stationary keeps a running average of the input cube after a 16-byte header, so the
+// average stays aligned. The header holds whether the average has been seeded yet.
+#define RADAR_STATIONARY_HEADER_BYTES 16
+
+static void radar_stationary_reset(void* state)
+{
+    *(int*)state = 0;
+}
+
+// Returns the input minus its running average, and updates the average by alpha of the
+// difference. The first frame after a reset seeds the average and returns all zeros.
+static const float* radar_remove_stationary(const float* input, float* residual, void* state, int count, float alpha)
+{
+    int* seeded = (int*)state;
+    float* average = (float*)((char*)state + RADAR_STATIONARY_HEADER_BYTES);
+
+    if (!*seeded)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            average[i] = input[i];
+            residual[i] = 0.0f;
+        }
+        *seeded = 1;
+        return residual;
+    }
+
+    for (int i = 0; i < count; i++)
+    {
+        float difference = input[i] - average[i];
+        residual[i] = difference;
+        average[i] += alpha * difference;
+    }
+    return residual;
+}
 #pragma IMAGINET_FRAGMENT_END

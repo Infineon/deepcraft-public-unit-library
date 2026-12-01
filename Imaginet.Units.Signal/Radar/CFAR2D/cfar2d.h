@@ -2,18 +2,30 @@
 #include <math.h>
 #pragma IMAGINET_INCLUDES_END
 
+#pragma IMAGINET_FRAGMENT_BEGIN "cfar_2d_reset"
+#pragma IMAGINET_FRAGMENT_DEPENDENCY "../radar_cfar_common.h:radar_cfar_common"
+static inline void cfar_2d_reset(void* state)
+{
+    radar_stationary_reset(state);
+}
+#pragma IMAGINET_FRAGMENT_END
+
 #pragma IMAGINET_FRAGMENT_BEGIN "cfar_2d_f32"
 #pragma IMAGINET_FRAGMENT_DEPENDENCY "../radar_cfar_common.h:radar_cfar_common"
 // input:  complex range-Doppler cube [chirps, range_bins, antennas, 2]
 // output: [num_targets, columns]; each row is range bin, signed Doppler bin, power in dB,
 //         then azimuth and elevation in degrees when enabled. Rows without a target are NaN.
 // power:  scratch [chirps * range_bins]
+// residual, state: Remove Stationary scratch [input size] and running average; unused when off
 // Antenna indices of -1 turn that angle off.
 static inline void cfar_2d_f32(
     const float* restrict input,
     float* restrict output,
     float* restrict power,
+    float* restrict residual,
+    void* restrict state,
     int chirps, int range_bins, int antennas,
+    int remove_stationary, float stationary_alpha,
     int num_targets, float threshold_db,
     int reference_range, int guard_range, int reference_doppler, int guard_doppler,
     int min_range_bin,
@@ -21,9 +33,13 @@ static inline void cfar_2d_f32(
     float spacing_wavelengths, float azimuth_offset_deg, float elevation_offset_deg)
 {
     int cells = chirps * range_bins;
+    const float* cube = remove_stationary
+        ? radar_remove_stationary(input, residual, state, cells * antennas * 2, stationary_alpha)
+        : input;
+
     for (int cell = 0; cell < cells; cell++)
     {
-        const float* x = input + cell * antennas * 2;
+        const float* x = cube + cell * antennas * 2;
         float sum = 0.0f;
         for (int a = 0; a < antennas; a++)
             sum += x[2 * a] * x[2 * a] + x[2 * a + 1] * x[2 * a + 1];
@@ -106,7 +122,7 @@ static inline void cfar_2d_f32(
         int cell = targets.cell[t];
         int d = cell / range_bins;
         int r = cell % range_bins;
-        const float* x = input + cell * antennas * 2;
+        const float* x = cube + cell * antennas * 2;
 
         row[0] = (float)r;
         row[1] = (float)(d < (chirps + 1) / 2 ? d : d - chirps);

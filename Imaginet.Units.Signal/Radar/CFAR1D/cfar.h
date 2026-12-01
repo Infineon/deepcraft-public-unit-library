@@ -2,12 +2,21 @@
 #include <math.h>
 #pragma IMAGINET_INCLUDES_END
 
+#pragma IMAGINET_FRAGMENT_BEGIN "cfar_1d_reset"
+#pragma IMAGINET_FRAGMENT_DEPENDENCY "../radar_cfar_common.h:radar_cfar_common"
+static inline void cfar_1d_reset(void* state)
+{
+    radar_stationary_reset(state);
+}
+#pragma IMAGINET_FRAGMENT_END
+
 #pragma IMAGINET_FRAGMENT_BEGIN "cfar_1d_f32"
 #pragma IMAGINET_FRAGMENT_DEPENDENCY "../radar_cfar_common.h:radar_cfar_common"
 // input:  complex range cube [chirps, range_bins, antennas, 2]
 // output: [num_targets, columns]; each row is range bin, power in dB, then azimuth and
 //         elevation in degrees when enabled. Rows without a target are NaN.
 // power:  scratch [range_bins]
+// residual, state: Remove Stationary scratch [input size] and running average; unused when off
 // Power and antenna cross products are summed over chirps, so a range bin is found and
 // its angle measured even when the target moves between chirps.
 // Antenna indices of -1 turn that angle off.
@@ -15,20 +24,26 @@ static inline void cfar_1d_f32(
     const float* restrict input,
     float* restrict output,
     float* restrict power,
+    float* restrict residual,
+    void* restrict state,
     int chirps, int range_bins, int antennas,
+    int remove_stationary, float stationary_alpha,
     int num_targets, float threshold_db,
     int reference_cells, int guard_cells, int min_range_bin,
     int azimuth_first, int azimuth_second, int elevation_first, int elevation_second,
     float spacing_wavelengths, float azimuth_offset_deg, float elevation_offset_deg)
 {
     int chirp_step = range_bins * antennas * 2;
+    const float* cube = remove_stationary
+        ? radar_remove_stationary(input, residual, state, chirps * chirp_step, stationary_alpha)
+        : input;
 
     for (int r = 0; r < range_bins; r++)
     {
         float sum = 0.0f;
         for (int c = 0; c < chirps; c++)
         {
-            const float* x = input + c * chirp_step + r * antennas * 2;
+            const float* x = cube + c * chirp_step + r * antennas * 2;
             for (int a = 0; a < antennas; a++)
                 sum += x[2 * a] * x[2 * a] + x[2 * a + 1] * x[2 * a + 1];
         }
@@ -89,7 +104,7 @@ static inline void cfar_1d_f32(
             float cross_re = 0.0f, cross_im = 0.0f;
             for (int c = 0; c < chirps; c++)
             {
-                const float* x = input + c * chirp_step + r * antennas * 2;
+                const float* x = cube + c * chirp_step + r * antennas * 2;
                 radar_accumulate_cross(x + 2 * azimuth_first, x + 2 * azimuth_second, &cross_re, &cross_im);
             }
             row[column++] = radar_angle_of_arrival_deg(cross_re, cross_im, spacing_wavelengths, azimuth_offset_deg);
@@ -99,7 +114,7 @@ static inline void cfar_1d_f32(
             float cross_re = 0.0f, cross_im = 0.0f;
             for (int c = 0; c < chirps; c++)
             {
-                const float* x = input + c * chirp_step + r * antennas * 2;
+                const float* x = cube + c * chirp_step + r * antennas * 2;
                 radar_accumulate_cross(x + 2 * elevation_first, x + 2 * elevation_second, &cross_re, &cross_im);
             }
             row[column++] = radar_angle_of_arrival_deg(cross_re, cross_im, spacing_wavelengths, elevation_offset_deg);

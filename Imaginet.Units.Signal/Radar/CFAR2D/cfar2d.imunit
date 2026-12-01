@@ -11,10 +11,11 @@
       The input is the complex range-Doppler cube [chirps, range bins, antennas, 2] that the 2D Real Fast Fourier Transform outputs from a [chirps, samples, antennas] radar frame with its default axes. Connect it directly; CFAR computes the power itself.
 
       For every cell, the unit:
-      1. Sums the power over all antennas.
-      2. Keeps the cell only if it is stronger than its 8 neighbours, so each target gives one detection.
-      3. Estimates the noise as the mean power of the reference cells around it, skipping the guard cells next to it. The Doppler axis wraps around, so every velocity is tested, including stationary targets. At the range edges, the reference cells that exist are used.
-      4. Detects the cell when its power is more than Threshold (dB) above that noise.
+      1. With Remove Stationary on, subtracts a running average of the recent frames, so only what changes from frame to frame remains: the radar's own leakage and static reflections from the room drop out. Something that stops moving fades out within about Stationary Average frames. The first frame after start-up only seeds the average, so it reports no targets.
+      2. Sums the power over all antennas.
+      3. Keeps the cell only if it is stronger than its 8 neighbours, so each target gives one detection.
+      4. Estimates the noise as the mean power of the reference cells around it, skipping the guard cells next to it. The Doppler axis wraps around, so every velocity is tested, including stationary targets. At the range edges, the reference cells that exist are used.
+      5. Detects the cell when its power is more than Threshold (dB) above that noise.
 
       The strongest detections come out as rows, strongest first: range bin, Doppler bin, power in dB, then azimuth and elevation in degrees. The Doppler bin is signed: 0 is stationary, positive and negative bins are opposite directions. Rows without a target are NaN.
 
@@ -31,6 +32,10 @@
       <Expression name="count_antennas" value="input.shape.size(1)" description="Number of antennas." />
       <Expression name="count_range" value="input.shape.size(2)" description="Number of range bins." />
       <Expression name="count_chirps" value="input.shape.size(3)" description="Number of Doppler bins (chirps)." />
+
+      <BoolOption name="remove_stationary" text="Remove Stationary" default="true" description="Subtract a running average of recent frames before detection, so only what moves remains. Turn off to also detect targets that stand still, and raise Minimum Range Bin past the radar's own leakage instead." />
+      <Int32Option name="stationary_frames" min="1" default="10" ui="textbox" text="Stationary Average (frames)" description="How many frames the running average for Remove Stationary spans. Something that stops moving fades out within about this many frames." />
+      <Expression name="stationary_alpha" value="1.0 / stationary_frames" description="Weight of the newest frame in the Remove Stationary running average." />
 
       <Int32Option name="num_targets" min="1" max="16" default="3" ui="textbox" text="Number of Targets" description="Maximum number of targets to output (1-16), strongest first. Rows without a target are NaN." />
       <DoubleOption name="threshold_db" default="12" ui="textbox" text="Threshold (dB)" description="How far above the local noise estimate, in dB, a cell's power must be to count as a target. Higher values give fewer false detections but miss weaker targets." />
@@ -56,6 +61,8 @@
       <OutputSocket name="output" pipe="data" type="System.Float32" shape="System.Shape(num_targets, columns).withLabels(0, labels)" description="One row per target, strongest first: range bin, signed Doppler bin, power in dB, then azimuth and elevation in degrees when enabled. Rows without a target are NaN." />
 
       <Expression name="power" value="System.Tensor(System.Float32, count_chirps * count_range)" description="Scratch buffer for the power map." />
+      <Expression name="residual" value="System.Tensor(System.Float32, remove_stationary ? input.shape.flat : 1)" description="Scratch buffer for the input minus its running average (Remove Stationary)." />
+      <Handle name="state" size="remove_stationary ? 16 + 4 * input.shape.flat : 16" description="Running average of the input for Remove Stationary." />
     </Parameters>
 
     <Contracts>
@@ -69,10 +76,19 @@
       <Assert test="(azimuth_first == -1 &amp;&amp; azimuth_second == -1) || (azimuth_first &gt;= 0 &amp;&amp; azimuth_first &lt; count_antennas &amp;&amp; azimuth_second &gt;= 0 &amp;&amp; azimuth_second &lt; count_antennas &amp;&amp; azimuth_first != azimuth_second)" error="The azimuth antennas ({azimuth_first} and {azimuth_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave azimuth out." />
       <Assert test="(elevation_first == -1 &amp;&amp; elevation_second == -1) || (elevation_first &gt;= 0 &amp;&amp; elevation_first &lt; count_antennas &amp;&amp; elevation_second &gt;= 0 &amp;&amp; elevation_second &lt; count_antennas &amp;&amp; elevation_first != elevation_second)" error="The elevation antennas ({elevation_first} and {elevation_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave elevation out." />
       <Assert test="antenna_spacing &gt; 0 &amp;&amp; antenna_spacing &lt;= 0.5" error="Antenna Spacing must be more than 0 and at most 0.5 wavelengths, but it's {antenna_spacing}. Above 0.5, more than one angle fits the same phase difference." />
+      <Assert test="stationary_frames &gt;= 1" error="Stationary Average must be 1 frame or more, but it's {stationary_frames}." />
     </Contracts>
 
+    <Init>
+      <Implementation language="C" fragment="cfar2d.h:cfar_2d_reset" call="cfar_2d_reset(state)" />
+    </Init>
+
+    <SoftReset>
+      <Implementation language="C" fragment="cfar2d.h:cfar_2d_reset" call="cfar_2d_reset(state)" />
+    </SoftReset>
+
     <Implementations>
-      <Implementation language="C" fragment="cfar2d.h:cfar_2d_f32" call="cfar_2d_f32(input, output, power, count_chirps, count_range, count_antennas, num_targets, threshold_db, reference_range, guard_range, reference_doppler, guard_doppler, min_range_bin, azimuth_first, azimuth_second, elevation_first, elevation_second, antenna_spacing, azimuth_offset, elevation_offset)">
+      <Implementation language="C" fragment="cfar2d.h:cfar_2d_f32" call="cfar_2d_f32(input, output, power, residual, state, count_chirps, count_range, count_antennas, remove_stationary, stationary_alpha, num_targets, threshold_db, reference_range, guard_range, reference_doppler, guard_doppler, min_range_bin, azimuth_first, azimuth_second, elevation_first, elevation_second, antenna_spacing, azimuth_offset, elevation_offset)">
         <Conditional value="input.type == System.Float32" />
       </Implementation>
     </Implementations>
