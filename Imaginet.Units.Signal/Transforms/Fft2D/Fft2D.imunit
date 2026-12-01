@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.Fft2D">
+		<DisplayName>2D Fast Fourier Transform</DisplayName>
+		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Compute the two-dimensional 2D FFT (Fast Fourier Transform) over two axes of complex-valued input.
+
+			This compound unit applies the Fast Fourier Transform along First Axis and then along Second Axis, which gives the same result as numpy.fft.fft2 over those axes. Complex numbers are represented with rightmost dimension (axis 0) storing [real, imaginary] pairs, so this dimension must have size 2, and both axes must be greater than 0. Any size is supported along either axis.
+
+			Supports float32 data type only.
+
+			<Header>Usage</Header>
+			Use the 2D Fast Fourier Transform unit for two-dimensional spectra, such as a range-Doppler map from a radar frame of [chirps, samples, 2], or the frequency content of an image.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="node_0" x="0" y="200" enabled="true" name="Input" param="input">
+				<Description>Complex-valued input with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs. Must have at least 3 dimensions. Supports float32 data type only.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="node_1" x="0" y="400" enabled="true" name="First Axis" param="axis_a">
+				<Description>First axis to transform, enumerated from right to left. Must be greater than 0 (axis 0 is the complex dimension).</Description>
+				<DefaultValue>1</DefaultValue>
+				<MinValue>1</MinValue>
+				<MaxValue>9</MaxValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="node_2" x="0" y="550" enabled="true" name="Second Axis" param="axis_b">
+				<Description>Second axis to transform, enumerated from right to left. Must be greater than 0 and different from First Axis.</Description>
+				<DefaultValue>2</DefaultValue>
+				<MinValue>1</MinValue>
+				<MaxValue>9</MaxValue>
+			</Int32OptionNode>
+			<AssertNode id="node_3" x="400" y="-50" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+					<Input param="AxisA" type="Integer" />
+					<Input param="AxisB" type="Integer" />
+				</Inputs>
+				<Tests>
+					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
+					<Test assert="Input.shape.size(0) != 2" error="The first axis (axis 0) is the complex dimension and must have size 2, but it's {Input.shape.size(0)}." />
+					<Test assert="AxisA == AxisB" error="First Axis and Second Axis are both {AxisA}. Choose two different axes." />
+					<Test assert="AxisA &lt; 1 || AxisB &lt; 1" error="Axis 0 is the complex dimension, so First Axis and Second Axis must be greater than 0, but they're {AxisA} and {AxisB}." />
+					<Test assert="AxisA &gt;= Input.shape.count || AxisB &gt;= Input.shape.count" error="First Axis and Second Axis must be less than the number of input dimensions ({Input.shape.count}), but they're {AxisA} and {AxisB}. Update the axes, or give the input more dimensions." />
+				</Tests>
+			</AssertNode>
+			<UnitNode id="node_4" x="400" y="200" enabled="true" name="FFT Along First Axis" unit="Imaginet.Units.Signal.Fft">
+				<Int32Argument param="axis">1</Int32Argument>
+			</UnitNode>
+			<UnitNode id="node_5" x="800" y="200" enabled="true" name="FFT Along Second Axis" unit="Imaginet.Units.Signal.Fft">
+				<Int32Argument param="axis">2</Int32Argument>
+			</UnitNode>
+			<TensorOutputNode id="node_6" param="output" x="1200" y="200" enabled="true" name="Output">
+				<Description>Complex 2D spectrum with the same shape as the input.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection>
+				<Source node="node_0" param="value" />
+				<Target node="node_4" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="node_4" param="output" />
+				<Target node="node_5" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="node_5" param="output" />
+				<Target node="node_6" param="value" />
+			</Connection>
+			<Connection>
+				<Source node="node_1" param="value" />
+				<Target node="node_4" param="axis" />
+			</Connection>
+			<Connection>
+				<Source node="node_2" param="value" />
+				<Target node="node_5" param="axis" />
+			</Connection>
+			<Connection>
+				<Source node="node_0" param="value" />
+				<Target node="node_3" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="node_1" param="value" />
+				<Target node="node_3" param="AxisA" />
+			</Connection>
+			<Connection>
+				<Source node="node_2" param="value" />
+				<Target node="node_3" param="AxisB" />
+			</Connection>
+		</Connections>
+	</Compound>
+</Imaginet>
