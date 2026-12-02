@@ -72,8 +72,8 @@ The 'Temporal' directory contains units that analyze the time-domain representat
 
 ## Radar
 The 'Radar' directory contains radar-specific signal processing units:
-- CFAR1D: Implements 1D Constant False Alarm Rate detection
-- CFAR2D: Implements 2D Constant False Alarm Rate detection
+- CFAR1D: Detects targets along range with Constant False Alarm Rate detection, and estimates their azimuth and elevation
+- CFAR2D: Detects targets in a range-Doppler map with Constant False Alarm Rate detection, and estimates their azimuth and elevation
 
 ## IMU
 The 'IMU' directory contains Inertial Measurement Unit (IMU) and motion-related processing units:

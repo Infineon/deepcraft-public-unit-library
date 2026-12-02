@@ -1,76 +1,93 @@
-﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <Imaginet version="2.0.0.0">
   <Unit name="Imaginet.Units.Signal.CFAR1D">
     <DisplayName>CFAR 1D</DisplayName>
     <DisplayPath>/Signal Processing/Sensor Packages/Radar</DisplayPath>
-    
-	<Description>
-		<Header>Description</Header>
-		Detect radar targets using a Cell-Averaging Constant False Alarm Rate (CFAR) algorithm for one-dimensional analysis.
-		
-		This unit implements a CFAR detection algorithm that identifies targets in radar data by comparing each cell's signal strength to an adaptive threshold computed from surrounding reference cells. The algorithm analyzes either range bins or Doppler bins (user-selectable) within the input tensor.
-		
-		The input tensor must have shape [count_chirps, count_samples, count_antennas]. For each cell under test (CUT), the algorithm:
-		1. Computes a noise estimate by averaging reference cells in a sliding window (excluding gap cells).
-		2. Calculates a detection threshold by scaling the noise estimate with a bias factor.
-		3. Identifies cells exceeding the threshold as potential targets.
-		4. Returns the top N targets (user-specified) with their indices and optional amplitudes.
-		
-		Antenna data can be combined using either average or maximum mode. Gap cells prevent target self-shadowing by excluding cells immediately adjacent to the CUT from the noise estimate.
-		
-		Supports float32 data type only.
 
-		<Header>Usage</Header>
-		Use the CFAR 1D unit in radar signal processing pipelines to automatically detect targets while maintaining a constant false alarm rate, even in varying noise environments such as clutter or interference.
-	</Description>
+    <Description>
+      <Header>Description</Header>
+      Detect radar targets along range with Cell-Averaging Constant False Alarm Rate (CFAR) detection, and estimate each target's angle of arrival.
+
+      The input is the complex range cube [chirps, range bins, antennas, 2]: a Real Fast Fourier Transform along the samples axis (Axis 1) of a [chirps, samples, antennas] radar frame. Connect it directly; CFAR computes the power itself.
+
+      For every range bin, the unit:
+      1. With Remove Stationary on, subtracts a running average of the recent frames, so only what changes from frame to frame remains: the radar's own leakage and static reflections from the room drop out. Something that stops moving fades out within about Stationary Average frames. The first frame after start-up only seeds the average, so it reports no targets.
+      2. Sums the power over all chirps and antennas.
+      3. Keeps the bin only if it is stronger than both neighbours, so each target gives one detection.
+      4. Estimates the noise as the mean power of the reference cells on both sides, skipping the guard cells next to it. At the range edges, the reference cells that exist are used.
+      5. Detects the bin when its power is more than Threshold (dB) above that noise.
+
+      The strongest detections come out as rows, strongest first: range bin, power in dB, then azimuth and elevation in degrees. Rows without a target are 0; a real target never has range bin 0.
+
+      Angles come from the phase difference between two antennas, summed over chirps so a moving target still gives a steady angle: angle = asin(phase difference / (2 pi x Antenna Spacing)). The offsets are applied to the phase difference first, so a target straight ahead reads 0. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 1, side by side, elevation from antennas 2 and 0, one above the other, half a wavelength apart. Set an antenna to -1 to leave that angle out.
+
+      Supports float32 data type only.
+
+      <Header>Usage</Header>
+      Use the CFAR 1D unit for presence detection and positioning where velocity doesn't matter: Radar, then Real Fast Fourier Transform along the samples, then CFAR 1D. Use CFAR 2D to also separate targets by velocity.
+    </Description>
 
     <Parameters>
-      <InputSocket name="input" pipe="data" description="Input radar data tensor with shape [count_chirps, count_samples, count_antennas]. Supports float32 data type only." />									
-      <Expression name="count" value="input.shape.flat" description="Total number of elements in the input tensor." />
-	  <Expression name="count_antennas" value="input.shape.size(0)" description="Number of antenna channels in the radar array." />
-	  <Expression name="count_samples" value="input.shape.size(1)" description="Number of range samples per chirp." />
-	  <Expression name="count_chirps" value="input.shape.size(2)" description="Number of chirps in the radar frame." />	  
-	  <Int32Option name="num_targets" ui="textbox" text="Number of targets" description="Maximum number of targets to detect and output (1-3). The algorithm returns the strongest targets based on signal strength." default="1">
- 		<OneOf>
-		<Item text="1">1</Item>
-		<Item text="2">2</Item>
-		<Item text="3">3</Item>
-	</OneOf>
-	  </Int32Option>
-	  <Int32Option name="dimensions" ui="textbox" text="Dimensions" description="Selects the analysis dimension. Range mode processes range bins (constant Doppler), Doppler mode processes Doppler bins (constant range).">
- 		<OneOf>
-		<Item text="Range">0</Item>
-		<Item text="Doppler">1</Item>
-	</OneOf>
-	   </Int32Option>
-	   
-	   <Int32Option name="antenna_mode" ui="textbox" text="Antenna Mode" description="Specifies how multi-antenna data is combined. Average mode computes the mean across antennas, Max mode selects the strongest antenna signal.">
- 		<OneOf>
-		<Item text="Average">0</Item>
-		<Item text="Max">1</Item>
-	</OneOf>
-	   </Int32Option>
-	  
-	  <Int32Option name="window_size" default="8" ui="textbox" text="Reference Cells" description="Number of reference cells on each side of the CUT used to estimate local noise level. Larger values provide more robust noise estimation but reduce spatial resolution." />
-	  <Int32Option name="gap_cells" default="2" ui="textbox" text="Gap Cells" description="Number of guard cells on each side of the CUT excluded from noise estimation. Prevents target energy from contaminating the noise estimate." />
-	  <DoubleOption name="bias" default="1.5" ui="textbox" text="Bias" description="Scaling factor applied to the noise estimate to compute the detection threshold. Higher values reduce false alarms but may miss weak targets." />
-	  <BoolOption name="output_amplitude" text="Output Amplitude" description="If true, outputs both target indices and amplitudes. If false, outputs only target indices." default="true" />
+      <InputSocket name="input" pipe="data" description="Complex range cube [chirps, range bins, antennas, 2] from a Real Fast Fourier Transform along the samples axis. Supports float32 data type only." />
+      <Expression name="count_antennas" value="input.shape.size(1)" description="Number of antennas." />
+      <Expression name="count_range" value="input.shape.size(2)" description="Number of range bins." />
+      <Expression name="count_chirps" value="input.shape.size(3)" description="Number of chirps." />
 
-      <OutputSocket name="output" pipe="data" type="input.type" shape="System.Shape((output_amplitude ? 2 : 1)*num_targets)" description="Output tensor containing detected target information. Format: [index1, amplitude1, index2, amplitude2, ...] if output_amplitude is true, or [index1, index2, ...] if false." />
+      <BoolOption name="remove_stationary" text="Remove Stationary" default="true" description="Subtract a running average of recent frames before detection, so only what moves remains. Turn off to also detect targets that stand still, and raise Minimum Range Bin past the radar's own leakage instead." />
+      <Int32Option name="stationary_frames" min="1" default="10" ui="textbox" text="Stationary Average (frames)" description="How many frames the running average for Remove Stationary spans. Something that stops moving fades out within about this many frames." />
+      <Expression name="stationary_alpha" value="1.0 / stationary_frames" description="Weight of the newest frame in the Remove Stationary running average." />
+
+      <Int32Option name="num_targets" min="1" max="16" default="3" ui="textbox" text="Number of Targets" description="Maximum number of targets to output (1-16), strongest first. Rows without a target are 0; a real target never has range bin 0." />
+      <DoubleOption name="threshold_db" default="12" ui="textbox" text="Threshold (dB)" description="How far above the local noise estimate, in dB, a range bin's power must be to count as a target. Higher values give fewer false detections but miss weaker targets." />
+      <Int32Option name="reference_cells" min="1" default="4" ui="textbox" text="Reference Cells" description="Number of range bins on each side of the tested bin used to estimate the noise." />
+      <Int32Option name="guard_cells" min="0" default="2" ui="textbox" text="Guard Cells" description="Number of range bins on each side of the tested bin left out of the noise estimate, so the target's own energy does not raise it." />
+      <Int32Option name="min_range_bin" min="1" default="1" ui="textbox" text="Minimum Range Bin" description="Range bins below this are ignored, both as targets and in the noise estimate. Bin 0 holds the frame's DC offset and is always skipped; raise this to also skip leakage close to the radar." />
+
+      <Int32Option name="azimuth_first" min="-1" default="2" ui="textbox" text="Azimuth First Antenna" description="First antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
+      <Int32Option name="azimuth_second" min="-1" default="1" ui="textbox" text="Azimuth Second Antenna" description="Second antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
+      <Int32Option name="elevation_first" min="-1" default="2" ui="textbox" text="Elevation First Antenna" description="First antenna of the pair that measures elevation, or -1 to leave elevation out." />
+      <Int32Option name="elevation_second" min="-1" default="0" ui="textbox" text="Elevation Second Antenna" description="Second antenna of the pair that measures elevation, or -1 to leave elevation out." />
+      <DoubleOption name="antenna_spacing" default="0.5" ui="textbox" text="Antenna Spacing (wavelengths)" description="Distance between the antennas of each pair, in wavelengths. 0.5 or less gives one unambiguous angle." />
+      <DoubleOption name="azimuth_offset" default="22" ui="textbox" text="Azimuth Offset (degrees)" description="Calibrates the board: the azimuth the unit reports with offset 0 for a target straight ahead, negated. Positive azimuth is to the right, seen facing the antennas." />
+      <DoubleOption name="elevation_offset" default="0" ui="textbox" text="Elevation Offset (degrees)" description="Calibrates the board: the elevation the unit reports with offset 0 for a target straight ahead, negated. Positive elevation is up." />
+
+      <Expression name="has_azimuth" value="azimuth_first &gt;= 0" description="True when azimuth is estimated." />
+      <Expression name="has_elevation" value="elevation_first &gt;= 0" description="True when elevation is estimated." />
+      <Expression name="columns" value="2 + (has_azimuth ? 1 : 0) + (has_elevation ? 1 : 0)" description="Values per target row." />
+      <Expression name="labels" value="has_azimuth ? (has_elevation ? 'range,power_db,azimuth,elevation' : 'range,power_db,azimuth') : (has_elevation ? 'range,power_db,elevation' : 'range,power_db')" description="Names of the values in a target row." />
+
+      <OutputSocket name="output" pipe="data" type="System.Float32" shape="System.Shape(num_targets, columns).withLabels(0, labels)" description="One row per target, strongest first: range bin, power in dB, then azimuth and elevation in degrees when enabled. Rows without a target are 0; a real target never has range bin 0." />
+
+      <Expression name="power" value="System.Tensor(System.Float32, count_range)" description="Scratch buffer for the range power profile." />
+      <Expression name="residual" value="System.Tensor(System.Float32, remove_stationary ? input.shape.flat : 1)" description="Scratch buffer for the input minus its running average (Remove Stationary)." />
+      <Handle name="state" size="remove_stationary ? 16 + 4 * input.shape.flat : 16" description="Running average of the input for Remove Stationary." />
     </Parameters>
-	
-	<Contracts>
-		<Assert test="bias >= 0" error="Bias must be 0 or greater, but it's {bias}." />
-		<Assert test="window_size >= 0" error="Reference Cells must be 0 or greater, but it's {window_size}." />
-		<Assert test="gap_cells >= 0" error="Gap Cells must be 0 or greater, but it's {gap_cells}." />
-		<Assert test="input.shape.count == 3" error="Input must have shape [Chirps, Samples, Antennas], but it has shape {input.shape}." />
-	</Contracts>
-	
-	<Implementations>
-      <Implementation language="C" fragment="cfar.h:cfar_1d_f32" call="cfar_1d_f32(input, output, dimensions, antenna_mode, window_size, gap_cells, bias, num_targets, count_antennas, count_samples, count_chirps, output_amplitude)">
+
+    <Contracts>
+      <Assert test="input.type == System.Float32" error="Input tensor must be Float32, but it's {input.type}. Add a Cast unit before this one to convert it." />
+      <Assert test="input.shape.count == 4 &amp;&amp; input.shape.size(0) == 2" error="CFAR 1D needs the complex range cube [chirps, range bins, antennas, 2], but the input has shape {input.shape}. Connect a Real Fast Fourier Transform along the samples axis (Axis 1) before this node; CFAR now computes the power itself, so remove any magnitude node in between." />
+      <Assert test="num_targets &gt;= 1 &amp;&amp; num_targets &lt;= 16" error="Number of Targets must be between 1 and 16, but it's {num_targets}." />
+      <Assert test="reference_cells &gt;= 1" error="Reference Cells is {reference_cells}, so there is nothing to estimate the noise from. Set it to 1 or more." />
+      <Assert test="guard_cells &gt;= 0" error="Guard Cells must be 0 or greater, but it's {guard_cells}." />
+      <Assert test="min_range_bin &gt;= 1 &amp;&amp; min_range_bin &lt; count_range" error="Minimum Range Bin must be between 1 and {count_range - 1}, but it's {min_range_bin}." />
+      <Assert test="(azimuth_first == -1 &amp;&amp; azimuth_second == -1) || (azimuth_first &gt;= 0 &amp;&amp; azimuth_first &lt; count_antennas &amp;&amp; azimuth_second &gt;= 0 &amp;&amp; azimuth_second &lt; count_antennas &amp;&amp; azimuth_first != azimuth_second)" error="The azimuth antennas ({azimuth_first} and {azimuth_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave azimuth out." />
+      <Assert test="(elevation_first == -1 &amp;&amp; elevation_second == -1) || (elevation_first &gt;= 0 &amp;&amp; elevation_first &lt; count_antennas &amp;&amp; elevation_second &gt;= 0 &amp;&amp; elevation_second &lt; count_antennas &amp;&amp; elevation_first != elevation_second)" error="The elevation antennas ({elevation_first} and {elevation_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave elevation out." />
+      <Assert test="antenna_spacing &gt; 0 &amp;&amp; antenna_spacing &lt;= 0.5" error="Antenna Spacing must be more than 0 and at most 0.5 wavelengths, but it's {antenna_spacing}. Above 0.5, more than one angle fits the same phase difference." />
+      <Assert test="stationary_frames &gt;= 1" error="Stationary Average must be 1 frame or more, but it's {stationary_frames}." />
+    </Contracts>
+
+    <Init>
+      <Implementation language="C" fragment="cfar.h:cfar_1d_reset" call="cfar_1d_reset(state)" />
+    </Init>
+
+    <SoftReset>
+      <Implementation language="C" fragment="cfar.h:cfar_1d_reset" call="cfar_1d_reset(state)" />
+    </SoftReset>
+
+    <Implementations>
+      <Implementation language="C" fragment="cfar.h:cfar_1d_f32" call="cfar_1d_f32(input, output, power, residual, state, count_chirps, count_range, count_antennas, remove_stationary, stationary_alpha, num_targets, threshold_db, reference_cells, guard_cells, min_range_bin, azimuth_first, azimuth_second, elevation_first, elevation_second, antenna_spacing, azimuth_offset, elevation_offset)">
         <Conditional value="input.type == System.Float32" />
       </Implementation>
     </Implementations>
-  
-	</Unit>
+  </Unit>
 </Imaginet>
