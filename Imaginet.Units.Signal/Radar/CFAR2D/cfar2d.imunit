@@ -19,7 +19,7 @@
 
       The strongest detections come out as rows, strongest first: range bin, Doppler bin, power in dB, then azimuth and elevation in degrees. The Doppler bin is signed: 0 is stationary, positive and negative bins are opposite directions. Rows without a target are 0; a real target never has range bin 0.
 
-      Angles come from the phase difference between two antennas: angle = asin(phase difference / (2 pi x Antenna Spacing)), plus the offset. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 1, side by side, elevation from antennas 2 and 0, one above the other, half a wavelength apart. Set an antenna to -1 to leave that angle out.
+      Angles come from the phase difference between two antennas: angle = asin(phase difference / (2 pi x Antenna Spacing)). The offsets are applied to the phase difference first, so a target straight ahead reads 0. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 1, side by side, elevation from antennas 2 and 0, one above the other, half a wavelength apart. Set an antenna to -1 to leave that angle out.
 
       Supports float32 data type only.
 
@@ -50,8 +50,8 @@
       <Int32Option name="elevation_first" min="-1" default="2" ui="textbox" text="Elevation First Antenna" description="First antenna of the pair that measures elevation, or -1 to leave elevation out." />
       <Int32Option name="elevation_second" min="-1" default="0" ui="textbox" text="Elevation Second Antenna" description="Second antenna of the pair that measures elevation, or -1 to leave elevation out." />
       <DoubleOption name="antenna_spacing" default="0.5" ui="textbox" text="Antenna Spacing (wavelengths)" description="Distance between the antennas of each pair, in wavelengths. 0.5 or less gives one unambiguous angle." />
-      <DoubleOption name="azimuth_offset" default="0" ui="textbox" text="Azimuth Offset (degrees)" description="Added to every azimuth to calibrate the board: the azimuth the unit reports for a target straight ahead, negated." />
-      <DoubleOption name="elevation_offset" default="0" ui="textbox" text="Elevation Offset (degrees)" description="Added to every elevation to calibrate the board: the elevation the unit reports for a target straight ahead, negated." />
+      <DoubleOption name="azimuth_offset" default="22" ui="textbox" text="Azimuth Offset (degrees)" description="Calibrates the board: the azimuth the unit reports with offset 0 for a target straight ahead, negated. Positive azimuth is to the right, seen facing the antennas." />
+      <DoubleOption name="elevation_offset" default="0" ui="textbox" text="Elevation Offset (degrees)" description="Calibrates the board: the elevation the unit reports with offset 0 for a target straight ahead, negated. Positive elevation is up." />
 
       <Expression name="has_azimuth" value="azimuth_first &gt;= 0" description="True when azimuth is estimated." />
       <Expression name="has_elevation" value="elevation_first &gt;= 0" description="True when elevation is estimated." />

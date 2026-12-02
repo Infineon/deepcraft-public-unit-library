@@ -46,18 +46,27 @@ static void radar_accumulate_cross(const float* first, const float* second, floa
 // Angle of arrival in degrees from the summed cross product second * conj(first).
 // Positive when the wave reaches the second antenna with a leading phase:
 // phase(second) - phase(first) = 2 * pi * spacing * sin(angle).
+// The offset is applied to the phase, not the angle: a straight-ahead target then reads exactly 0,
+// and a board's phase error large enough to wrap still gives the right angle at the edges.
 static float radar_angle_of_arrival_deg(float cross_re, float cross_im, float spacing_wavelengths, float offset_deg)
 {
     if (cross_re == 0.0f && cross_im == 0.0f)
         return 0.0f;
 
-    float s = atan2f(cross_im, cross_re) / (6.28318530718f * spacing_wavelengths);
+    const float two_pi_spacing = 6.28318530718f * spacing_wavelengths;
+    float phase = atan2f(cross_im, cross_re) + two_pi_spacing * sinf(offset_deg * 0.0174532925199f);
+    while (phase > 3.14159265359f)
+        phase -= 6.28318530718f;
+    while (phase < -3.14159265359f)
+        phase += 6.28318530718f;
+
+    float s = phase / two_pi_spacing;
     if (s > 1.0f)
         s = 1.0f;
     if (s < -1.0f)
         s = -1.0f;
 
-    return asinf(s) * 57.2957795131f + offset_deg;
+    return asinf(s) * 57.2957795131f;
 }
 
 // Remove Stationary keeps a running average of the input cube after a 16-byte header, so the
