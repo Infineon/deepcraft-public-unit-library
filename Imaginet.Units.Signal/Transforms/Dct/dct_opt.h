@@ -14,7 +14,7 @@ static inline void dct_ndim_f32(
     float* restrict output,
     int output_size,
     int d0, int d1, int d2,
-    int* restrict temp_ip, float* restrict temp_w, float* restrict temp_a)
+    int32_t* restrict temp_ip, float* restrict temp_w, float* restrict temp_a)
 {
     void ddct(int n, int isgn, float* a, int* ip, float* w);
 
@@ -31,7 +31,7 @@ static inline void dct_ndim_f32(
                 temp_a[j] = input[dk + j * d0 + i];               
             }
         	
-            ddct(d1, -1, temp_a, temp_ip, temp_w);
+            ddct(d1, -1, temp_a, (int *)temp_ip, temp_w);
 
             for (int j = 0; j < d1; j++)
             {
