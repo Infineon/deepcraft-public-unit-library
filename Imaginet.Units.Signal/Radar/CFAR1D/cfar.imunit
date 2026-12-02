@@ -19,7 +19,7 @@
 
       The strongest detections come out as rows, strongest first: range bin, power in dB, then azimuth and elevation in degrees. Rows without a target are 0; a real target never has range bin 0.
 
-      Angles come from the phase difference between two antennas, summed over chirps so a moving target still gives a steady angle: angle = asin(phase difference / (2 pi x Antenna Spacing)), plus the offset. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 0, elevation from antennas 2 and 1, half a wavelength apart. Set an antenna to -1 to leave that angle out.
+      Angles come from the phase difference between two antennas, summed over chirps so a moving target still gives a steady angle: angle = asin(phase difference / (2 pi x Antenna Spacing)), plus the offset. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 1, side by side, elevation from antennas 2 and 0, one above the other, half a wavelength apart. Set an antenna to -1 to leave that angle out.
 
       Supports float32 data type only.
 
@@ -44,9 +44,9 @@
       <Int32Option name="min_range_bin" min="1" default="1" ui="textbox" text="Minimum Range Bin" description="Range bins below this are ignored, both as targets and in the noise estimate. Bin 0 holds the frame's DC offset and is always skipped; raise this to also skip leakage close to the radar." />
 
       <Int32Option name="azimuth_first" min="-1" default="2" ui="textbox" text="Azimuth First Antenna" description="First antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
-      <Int32Option name="azimuth_second" min="-1" default="0" ui="textbox" text="Azimuth Second Antenna" description="Second antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
+      <Int32Option name="azimuth_second" min="-1" default="1" ui="textbox" text="Azimuth Second Antenna" description="Second antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
       <Int32Option name="elevation_first" min="-1" default="2" ui="textbox" text="Elevation First Antenna" description="First antenna of the pair that measures elevation, or -1 to leave elevation out." />
-      <Int32Option name="elevation_second" min="-1" default="1" ui="textbox" text="Elevation Second Antenna" description="Second antenna of the pair that measures elevation, or -1 to leave elevation out." />
+      <Int32Option name="elevation_second" min="-1" default="0" ui="textbox" text="Elevation Second Antenna" description="Second antenna of the pair that measures elevation, or -1 to leave elevation out." />
       <DoubleOption name="antenna_spacing" default="0.5" ui="textbox" text="Antenna Spacing (wavelengths)" description="Distance between the antennas of each pair, in wavelengths. 0.5 or less gives one unambiguous angle." />
       <DoubleOption name="azimuth_offset" default="0" ui="textbox" text="Azimuth Offset (degrees)" description="Added to every azimuth to calibrate the board: the azimuth the unit reports for a target straight ahead, negated." />
       <DoubleOption name="elevation_offset" default="0" ui="textbox" text="Elevation Offset (degrees)" description="Added to every elevation to calibrate the board: the elevation the unit reports for a target straight ahead, negated." />
