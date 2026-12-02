@@ -17,7 +17,7 @@
       4. Estimates the noise as the mean power of the reference cells around it, skipping the guard cells next to it. The Doppler axis wraps around, so every velocity is tested, including stationary targets. At the range edges, the reference cells that exist are used.
       5. Detects the cell when its power is more than Threshold (dB) above that noise.
 
-      The strongest detections come out as rows, strongest first: range bin, Doppler bin, power in dB, then azimuth and elevation in degrees. The Doppler bin is signed: 0 is stationary, positive and negative bins are opposite directions. Rows without a target are NaN.
+      The strongest detections come out as rows, strongest first: range bin, Doppler bin, power in dB, then azimuth and elevation in degrees. The Doppler bin is signed: 0 is stationary, positive and negative bins are opposite directions. Rows without a target are 0; a real target never has range bin 0.
 
       Angles come from the phase difference between two antennas: angle = asin(phase difference / (2 pi x Antenna Spacing)), plus the offset. The angle is positive when the second antenna's phase leads the first's; swap the two antennas to flip the sign. The defaults suit the BGT60TR13C on the PSOC Edge E84 AI Kit: azimuth from antennas 2 and 0, elevation from antennas 2 and 1, half a wavelength apart. Set an antenna to -1 to leave that angle out.
 
@@ -37,13 +37,13 @@
       <Int32Option name="stationary_frames" min="1" default="10" ui="textbox" text="Stationary Average (frames)" description="How many frames the running average for Remove Stationary spans. Something that stops moving fades out within about this many frames." />
       <Expression name="stationary_alpha" value="1.0 / stationary_frames" description="Weight of the newest frame in the Remove Stationary running average." />
 
-      <Int32Option name="num_targets" min="1" max="16" default="3" ui="textbox" text="Number of Targets" description="Maximum number of targets to output (1-16), strongest first. Rows without a target are NaN." />
+      <Int32Option name="num_targets" min="1" max="16" default="3" ui="textbox" text="Number of Targets" description="Maximum number of targets to output (1-16), strongest first. Rows without a target are 0; a real target never has range bin 0." />
       <DoubleOption name="threshold_db" default="12" ui="textbox" text="Threshold (dB)" description="How far above the local noise estimate, in dB, a cell's power must be to count as a target. Higher values give fewer false detections but miss weaker targets." />
       <Int32Option name="reference_range" min="0" default="4" ui="textbox" text="Reference Cells Range" description="Number of cells on each side of the tested cell along range used to estimate the noise." />
       <Int32Option name="guard_range" min="0" default="2" ui="textbox" text="Guard Cells Range" description="Number of cells on each side of the tested cell along range left out of the noise estimate, so the target's own energy does not raise it." />
       <Int32Option name="reference_doppler" min="0" default="4" ui="textbox" text="Reference Cells Doppler" description="Number of cells on each side of the tested cell along Doppler used to estimate the noise." />
       <Int32Option name="guard_doppler" min="0" default="2" ui="textbox" text="Guard Cells Doppler" description="Number of cells on each side of the tested cell along Doppler left out of the noise estimate." />
-      <Int32Option name="min_range_bin" min="0" default="1" ui="textbox" text="Minimum Range Bin" description="Range bins below this are ignored, both as targets and in the noise estimate. Bin 0 holds the frame's DC offset; raise this to also skip leakage close to the radar." />
+      <Int32Option name="min_range_bin" min="1" default="1" ui="textbox" text="Minimum Range Bin" description="Range bins below this are ignored, both as targets and in the noise estimate. Bin 0 holds the frame's DC offset and is always skipped; raise this to also skip leakage close to the radar." />
 
       <Int32Option name="azimuth_first" min="-1" default="2" ui="textbox" text="Azimuth First Antenna" description="First antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
       <Int32Option name="azimuth_second" min="-1" default="0" ui="textbox" text="Azimuth Second Antenna" description="Second antenna of the pair that measures azimuth, or -1 to leave azimuth out." />
@@ -58,7 +58,7 @@
       <Expression name="columns" value="3 + (has_azimuth ? 1 : 0) + (has_elevation ? 1 : 0)" description="Values per target row." />
       <Expression name="labels" value="has_azimuth ? (has_elevation ? 'range,doppler,power_db,azimuth,elevation' : 'range,doppler,power_db,azimuth') : (has_elevation ? 'range,doppler,power_db,elevation' : 'range,doppler,power_db')" description="Names of the values in a target row." />
 
-      <OutputSocket name="output" pipe="data" type="System.Float32" shape="System.Shape(num_targets, columns).withLabels(0, labels)" description="One row per target, strongest first: range bin, signed Doppler bin, power in dB, then azimuth and elevation in degrees when enabled. Rows without a target are NaN." />
+      <OutputSocket name="output" pipe="data" type="System.Float32" shape="System.Shape(num_targets, columns).withLabels(0, labels)" description="One row per target, strongest first: range bin, signed Doppler bin, power in dB, then azimuth and elevation in degrees when enabled. Rows without a target are 0; a real target never has range bin 0." />
 
       <Expression name="power" value="System.Tensor(System.Float32, count_chirps * count_range)" description="Scratch buffer for the power map." />
       <Expression name="residual" value="System.Tensor(System.Float32, remove_stationary ? input.shape.flat : 1)" description="Scratch buffer for the input minus its running average (Remove Stationary)." />
@@ -72,7 +72,7 @@
       <Assert test="reference_range &gt;= 0 &amp;&amp; guard_range &gt;= 0 &amp;&amp; reference_doppler &gt;= 0 &amp;&amp; guard_doppler &gt;= 0" error="Reference and guard cell counts must be 0 or greater. Update the cell options." />
       <Assert test="reference_range + reference_doppler &gt;= 1" error="Both Reference Cells options are 0, so there is nothing to estimate the noise from. Set at least one of them to 1 or more." />
       <Assert test="2 * (guard_doppler + reference_doppler) + 1 &lt;= count_chirps" error="The Doppler window (Guard Cells Doppler + Reference Cells Doppler on each side, plus the tested cell) is {2 * (guard_doppler + reference_doppler) + 1} cells, but the input has {count_chirps} Doppler bins. Reduce the Doppler cell options." />
-      <Assert test="min_range_bin &gt;= 0 &amp;&amp; min_range_bin &lt; count_range" error="Minimum Range Bin must be between 0 and {count_range - 1}, but it's {min_range_bin}." />
+      <Assert test="min_range_bin &gt;= 1 &amp;&amp; min_range_bin &lt; count_range" error="Minimum Range Bin must be between 1 and {count_range - 1}, but it's {min_range_bin}." />
       <Assert test="(azimuth_first == -1 &amp;&amp; azimuth_second == -1) || (azimuth_first &gt;= 0 &amp;&amp; azimuth_first &lt; count_antennas &amp;&amp; azimuth_second &gt;= 0 &amp;&amp; azimuth_second &lt; count_antennas &amp;&amp; azimuth_first != azimuth_second)" error="The azimuth antennas ({azimuth_first} and {azimuth_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave azimuth out." />
       <Assert test="(elevation_first == -1 &amp;&amp; elevation_second == -1) || (elevation_first &gt;= 0 &amp;&amp; elevation_first &lt; count_antennas &amp;&amp; elevation_second &gt;= 0 &amp;&amp; elevation_second &lt; count_antennas &amp;&amp; elevation_first != elevation_second)" error="The elevation antennas ({elevation_first} and {elevation_second}) must be two different antennas from 0 to {count_antennas - 1}, or both -1 to leave elevation out." />
       <Assert test="antenna_spacing &gt; 0 &amp;&amp; antenna_spacing &lt;= 0.5" error="Antenna Spacing must be more than 0 and at most 0.5 wavelengths, but it's {antenna_spacing}. Above 0.5, more than one angle fits the same phase difference." />

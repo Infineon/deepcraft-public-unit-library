@@ -49,7 +49,7 @@ static void radar_accumulate_cross(const float* first, const float* second, floa
 static float radar_angle_of_arrival_deg(float cross_re, float cross_im, float spacing_wavelengths, float offset_deg)
 {
     if (cross_re == 0.0f && cross_im == 0.0f)
-        return NAN;
+        return 0.0f;
 
     float s = atan2f(cross_im, cross_re) / (6.28318530718f * spacing_wavelengths);
     if (s > 1.0f)

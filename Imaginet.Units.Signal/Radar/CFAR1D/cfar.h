@@ -14,7 +14,7 @@ static inline void cfar_1d_reset(void* state)
 #pragma IMAGINET_FRAGMENT_DEPENDENCY "../radar_cfar_common.h:radar_cfar_common"
 // input:  complex range cube [chirps, range_bins, antennas, 2]
 // output: [num_targets, columns]; each row is range bin, power in dB, then azimuth and
-//         elevation in degrees when enabled. Rows without a target are NaN.
+//         elevation in degrees when enabled. Rows without a target are 0; a real target never has range bin 0.
 // power:  scratch [range_bins]
 // residual, state: Remove Stationary scratch [input size] and running average; unused when off
 // Power and antenna cross products are summed over chirps, so a range bin is found and
@@ -90,7 +90,7 @@ static inline void cfar_1d_f32(
         if (t >= targets.count)
         {
             for (int c = 0; c < columns; c++)
-                row[c] = NAN;
+                row[c] = 0.0f;
             continue;
         }
 
