@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.RadarPreprocessor">
+		<DisplayName>Radar Preprocessor</DisplayName>
+		<DisplayPath>/Templates/Radar</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Turn raw radar frames into a list of moving targets, each with its range, speed and direction. A starting point for radar projects: place it after the radar and connect its output to a model or a further processing chain.
+
+			Each frame goes through three steps:
+			1. Hann window along the samples of every chirp, so a strong target doesn't spread into neighbouring range bins.
+			2. 2D Real Fast Fourier Transform: samples become range bins and chirps become Doppler bins, per antenna.
+			3. CFAR 2D: removes what stands still, finds the targets that stand out from the noise, and measures the angle of each from the phase between antennas.
+
+			The input is one raw frame [chirps, samples, antennas] per sample, Float32. The defaults suit the BGT60TR13C radar on the PSOC Edge E84 AI Kit: [32, 64, 3] at 33 Hz, with antennas 2 and 1 side by side and antenna 0 above antenna 2. The output has one row per target and the same rate as the input.
+
+			Settings you are expected to change: Number of Targets for how many objects to follow, Threshold to trade missed targets against false ones, and Minimum Range Bin to ignore the radar's own leakage close to the sensor. Turn off Remove Stationary to also see objects that stand still.
+
+			To change anything else, such as the antenna pairs for another radar, open this unit, or rebuild the chain from 2D Real Fast Fourier Transform and CFAR 2D.
+
+			<Header>Usage</Header>
+			Use the Radar Preprocessor for gesture, presence or people-tracking projects on a multi-antenna Infineon radar, when you want detected targets rather than the full range-Doppler map.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="input" x="-400" y="200" enabled="true" name="Input" param="input">
+				<Description>Raw radar frame [chirps, samples, antennas], Float32, such as [32, 64, 3] from the PSOC Edge E84 AI Kit radar.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="num_targets" x="-400" y="450" enabled="true" name="Number of Targets" param="num_targets">
+				<Description>Maximum number of targets to output (1-16), strongest first. Rows without a target are 0.</Description>
+				<DefaultValue>3</DefaultValue>
+				<MinValue>1</MinValue>
+				<MaxValue>16</MaxValue>
+			</Int32OptionNode>
+			<DoubleOptionNode id="threshold_db" x="-400" y="550" enabled="true" name="Threshold (dB)" param="threshold_db">
+				<Description>How far above the surrounding noise a cell must be to count as a target. Higher values give fewer false detections but miss weaker targets.</Description>
+				<DefaultValue>12</DefaultValue>
+			</DoubleOptionNode>
+			<Int32OptionNode id="min_range_bin" x="-400" y="650" enabled="true" name="Minimum Range Bin" param="min_range_bin">
+				<Description>Range bins below this are ignored. The default, 3, skips the radar's own leakage close to the sensor.</Description>
+				<DefaultValue>3</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<BooleanOptionNode id="remove_stationary" x="-400" y="750" enabled="true" name="Remove Stationary" param="remove_stationary">
+				<Description>Subtract a running average of recent frames before detection, so only what moves remains. Turn off to also detect objects that stand still.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
+			<Int32OptionNode id="stationary_frames" x="-400" y="850" enabled="true" name="Stationary Average (frames)" param="stationary_frames">
+				<Description>Number of frames the running average of Remove Stationary spans. Something that stops moving fades out within about this many frames.</Description>
+				<DefaultValue>10</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<AssertNode id="validation" x="0" y="-100" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+				</Inputs>
+				<Tests>
+					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
+					<Test assert="Input.shape.count != 3" error="Radar Preprocessor needs one raw radar frame [chirps, samples, antennas] per sample, but the input has shape {Input.shape}. Connect the radar directly to this node." />
+					<Test assert="Input.shape.count == 3 &amp;&amp; Input.shape.size(0) &lt; 3" error="Radar Preprocessor measures azimuth and elevation from 3 antennas, but the input has {Input.shape.size(0)}. For other antenna layouts, use 2D Real Fast Fourier Transform and CFAR 2D directly." />
+				</Tests>
+			</AssertNode>
+			<UnitNode id="window" x="0" y="200" enabled="true" name="Hann Window Along Samples" unit="Imaginet.Units.Signal.Hann">
+				<BooleanArgument param="sym">false</BooleanArgument>
+				<Int32Argument param="axis">1</Int32Argument>
+			</UnitNode>
+			<UnitNode id="fft" x="400" y="200" enabled="true" name="Range-Doppler FFT" unit="Imaginet.Units.Signal.RealFft2D">
+				<Int32Argument param="axis_a">1</Int32Argument>
+				<Int32Argument param="axis_b">2</Int32Argument>
+			</UnitNode>
+			<UnitNode id="cfar" x="800" y="200" enabled="true" name="Detect Targets" unit="Imaginet.Units.Signal.CFAR2D" />
+			<TensorOutputNode id="output" param="output" x="1200" y="200" enabled="true" name="Output">
+				<Description>[Number of Targets, 5]: one row per target, strongest first: range bin, signed Doppler bin, power in dB, azimuth and elevation in degrees. Positive azimuth is to the right, seen facing the antennas, and positive elevation is up. Rows without a target are 0; a real target never has range bin 0.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="validation" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="window" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="window" param="output" />
+				<Target node="fft" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="fft" param="output" />
+				<Target node="cfar" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="num_targets" param="value" />
+				<Target node="cfar" param="num_targets" />
+			</Connection>
+			<Connection>
+				<Source node="threshold_db" param="value" />
+				<Target node="cfar" param="threshold_db" />
+			</Connection>
+			<Connection>
+				<Source node="min_range_bin" param="value" />
+				<Target node="cfar" param="min_range_bin" />
+			</Connection>
+			<Connection>
+				<Source node="remove_stationary" param="value" />
+				<Target node="cfar" param="remove_stationary" />
+			</Connection>
+			<Connection>
+				<Source node="stationary_frames" param="value" />
+				<Target node="cfar" param="stationary_frames" />
+			</Connection>
+			<Connection>
+				<Source node="cfar" param="output" />
+				<Target node="output" param="value" />
+			</Connection>
+		</Connections>
+	</Compound>
+</Imaginet>

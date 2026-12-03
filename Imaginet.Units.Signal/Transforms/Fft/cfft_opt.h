@@ -15,7 +15,7 @@ static inline void cdft_ndim_f32(
     int d0,
     int d1,
     int d2,
-    int* restrict temp_ip,
+    int32_t* restrict temp_ip,
     float* restrict temp_w,
     float* restrict temp_a)
 {
@@ -38,7 +38,7 @@ static inline void cdft_ndim_f32(
                 temp_a[j + 1] = input[dk + j * d0_div2 + 1 + i];
             }
 
-            cdft(d1x2, -1, temp_a, temp_ip, temp_w);
+            cdft(d1x2, -1, temp_a, (int *)temp_ip, temp_w);
 
             for (int j = 0; j < d1x2; j = j + 2)
             {
