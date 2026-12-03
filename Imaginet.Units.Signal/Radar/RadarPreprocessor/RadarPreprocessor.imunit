@@ -25,28 +25,28 @@
 			<TensorInputNode id="input" x="-400" y="200" enabled="true" name="Input" param="input">
 				<Description>Raw radar frame [chirps, samples, antennas], Float32, such as [32, 64, 3] from the PSOC Edge E84 AI Kit radar.</Description>
 			</TensorInputNode>
-			<Int32OptionNode id="num_targets" x="-400" y="450" enabled="true" name="Number of Targets" param="num_targets">
+			<BooleanOptionNode id="remove_stationary" x="-400" y="450" enabled="true" name="Remove Stationary" param="remove_stationary">
+				<Description>Subtract a running average of recent frames before detection, so only what moves remains. Turn off to also detect objects that stand still.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
+			<Int32OptionNode id="stationary_frames" x="-400" y="550" enabled="true" name="Stationary Average (frames)" param="stationary_frames">
+				<Description>Number of frames the running average of Remove Stationary spans. Something that stops moving fades out within about this many frames.</Description>
+				<DefaultValue>10</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="num_targets" x="-400" y="650" enabled="true" name="Number of Targets" param="num_targets">
 				<Description>Maximum number of targets to output (1-16), strongest first. Rows without a target are 0.</Description>
 				<DefaultValue>3</DefaultValue>
 				<MinValue>1</MinValue>
 				<MaxValue>16</MaxValue>
 			</Int32OptionNode>
-			<DoubleOptionNode id="threshold_db" x="-400" y="550" enabled="true" name="Threshold (dB)" param="threshold_db">
+			<DoubleOptionNode id="threshold_db" x="-400" y="750" enabled="true" name="Threshold (dB)" param="threshold_db">
 				<Description>How far above the surrounding noise a cell must be to count as a target. Higher values give fewer false detections but miss weaker targets.</Description>
 				<DefaultValue>12</DefaultValue>
 			</DoubleOptionNode>
-			<Int32OptionNode id="min_range_bin" x="-400" y="650" enabled="true" name="Minimum Range Bin" param="min_range_bin">
+			<Int32OptionNode id="min_range_bin" x="-400" y="850" enabled="true" name="Minimum Range Bin" param="min_range_bin">
 				<Description>Range bins below this are ignored. The default, 3, skips the radar's own leakage close to the sensor.</Description>
 				<DefaultValue>3</DefaultValue>
-				<MinValue>1</MinValue>
-			</Int32OptionNode>
-			<BooleanOptionNode id="remove_stationary" x="-400" y="750" enabled="true" name="Remove Stationary" param="remove_stationary">
-				<Description>Subtract a running average of recent frames before detection, so only what moves remains. Turn off to also detect objects that stand still.</Description>
-				<DefaultValue>true</DefaultValue>
-			</BooleanOptionNode>
-			<Int32OptionNode id="stationary_frames" x="-400" y="850" enabled="true" name="Stationary Average (frames)" param="stationary_frames">
-				<Description>Number of frames the running average of Remove Stationary spans. Something that stops moving fades out within about this many frames.</Description>
-				<DefaultValue>10</DefaultValue>
 				<MinValue>1</MinValue>
 			</Int32OptionNode>
 			<AssertNode id="validation" x="0" y="-100" enabled="true" name="Validation">
