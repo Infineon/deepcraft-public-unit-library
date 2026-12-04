@@ -9,6 +9,7 @@ Units used for analyzing the frequency spectrum of audio signals:
 - MelFilterbank: Applies a Mel-scale filterbank to the spectrum
 - PowToDb: Converts the power spectrum to a decibel scale
 - MelSpectrogram: Generates a Mel spectrogram, representing the spectral content of a signal on the Mel scale
+- AudioPreprocessor: Template that turns mono audio into windows of log-mel frames for a model (MelSpectrogram, ContextualWindow); listed under Templates/Audio
 
 ### WindowFunctions
 Units that modulate the input signal in the time domain before transforming it into the frequency domain:
