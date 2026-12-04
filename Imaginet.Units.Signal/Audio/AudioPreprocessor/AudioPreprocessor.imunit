@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.AudioPreprocessor">
+		<DisplayName>Audio Preprocessor</DisplayName>
+		<DisplayPath>/Templates/Audio</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Turn a stream of mono audio into overlapping windows of log-mel frames, ready for a model. A starting point for audio projects such as keyword spotting or sound event detection: place it after the microphone and connect its output to a model.
+
+			Audio goes through two steps:
+			1. Mel Spectrogram: Frame Rate times a second, takes the latest audio, applies a Hamming window and a Fast Fourier Transform, and sums the spectrum into Number of Mel Filters bands between Low Frequency and High Frequency. Each band is the log of its energy, clipped to 0-4.
+			2. Contextual Window: collects the last Window Length seconds of frames and outputs them Prediction Frequency times a second.
+
+			The input is one mono audio sample [1] per step; the sample rate comes from the input. The defaults suit 16 kHz audio, such as the microphone on the PSOC Edge E84 AI Kit, and match the Mel Spectrogram and Contextual Window settings of the DEEPCRAFT audio example projects: 40 mel bands from 300 to 8000 Hz at 100 frames a second, in windows of 0.5 seconds, that is [50, 40], 10 times a second.
+
+			Settings you are expected to change: Window Length to fit the duration of the sounds you classify, Prediction Frequency to trade reaction time against processing, and Number of Mel Filters for frequency detail. Lower High Frequency for audio sampled below 16 kHz; it must stay at or below half the sample rate.
+
+			To change anything else, such as the clipping range or the FFT size, open this unit, or rebuild the chain from Mel Spectrogram and Contextual Window.
+
+			<Header>Usage</Header>
+			Use the Audio Preprocessor for keyword spotting, sound event detection or other audio classification projects, when your model takes a window of log-mel frames.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="input" x="-400" y="200" enabled="true" name="Input" param="input">
+				<Description>One mono audio sample [1] per step, such as 16 kHz PCM from the PSOC Edge E84 AI Kit microphone.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="num_filters" x="-400" y="450" enabled="true" name="Number of Mel Filters" param="output_features">
+				<Description>Number of mel bands in each frame. More bands give finer frequency detail and a larger model input. Common values are 26, 40 and 80.</Description>
+				<DefaultValue>40</DefaultValue>
+				<MinValue>1</MinValue>
+				<MaxValue>1000</MaxValue>
+			</Int32OptionNode>
+			<DoubleOptionNode id="frame_rate" x="-400" y="550" enabled="true" name="Frame Rate (Hz)" param="output_freq">
+				<Description>Mel frames per second. 100 means one frame every 10 ms.</Description>
+				<DefaultValue>100</DefaultValue>
+				<MinValue>0</MinValue>
+			</DoubleOptionNode>
+			<Int32OptionNode id="low_freq" x="-400" y="650" enabled="true" name="Low Frequency (Hz)" param="low_cut_freq">
+				<Description>Lowest frequency the mel bands cover. 300 Hz leaves out hum and rumble below speech.</Description>
+				<DefaultValue>300</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="high_freq" x="-400" y="750" enabled="true" name="High Frequency (Hz)" param="high_cut_freq">
+				<Description>Highest frequency the mel bands cover. Must be at or below half the sample rate: 8000 Hz for 16 kHz audio.</Description>
+				<DefaultValue>8000</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<DoubleOptionNode id="window_length" x="-400" y="850" enabled="true" name="Window Length (seconds)" param="window_length_sec">
+				<Description>How much audio each window holds. Make it long enough to hold one whole sound or keyword.</Description>
+				<DefaultValue>0.5</DefaultValue>
+				<MinValue>0</MinValue>
+			</DoubleOptionNode>
+			<DoubleOptionNode id="prediction_freq" x="-400" y="950" enabled="true" name="Prediction Frequency (Hz)" param="prediction_freq">
+				<Description>Windows per second, that is how often the model runs. Must not be higher than Frame Rate.</Description>
+				<DefaultValue>10</DefaultValue>
+				<MinValue>0</MinValue>
+			</DoubleOptionNode>
+			<AssertNode id="validation" x="0" y="-150" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+					<Input param="Low" type="Integer" />
+					<Input param="High" type="Integer" />
+					<Input param="FrameRate" type="Real" />
+					<Input param="Prediction" type="Real" />
+				</Inputs>
+				<Tests>
+					<Test assert="High &gt; Input.rate / 2" error="High Frequency ({High} Hz) must be at or below half the sample rate ({Input.rate / 2} Hz). Decrease High Frequency." />
+					<Test assert="Low &gt;= High" error="Low Frequency ({Low} Hz) must be below High Frequency ({High} Hz). Lower Low Frequency or raise High Frequency." />
+					<Test assert="Prediction &gt; FrameRate" error="Prediction Frequency ({Prediction} Hz) can't be higher than Frame Rate ({FrameRate} Hz). Decrease Prediction Frequency or raise Frame Rate." />
+				</Tests>
+			</AssertNode>
+			<UnitNode id="mel" x="0" y="200" enabled="true" name="Log-Mel Frames" unit="Imaginet.Units.Signal.MelSpectrogram" />
+			<UnitNode id="window" x="400" y="200" enabled="true" name="Window Frames" unit="Imaginet.Units.Signal.ContextualWindow" />
+			<TensorOutputNode id="output" param="output" x="800" y="200" enabled="true" name="Output">
+				<Description>[Window Length x Frame Rate, Number of Mel Filters]: the latest log-mel frames, oldest first, each band 0-4. [50, 40] with the defaults, Prediction Frequency times a second.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="validation" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="low_freq" param="value" />
+				<Target node="validation" param="Low" />
+			</Connection>
+			<Connection>
+				<Source node="high_freq" param="value" />
+				<Target node="validation" param="High" />
+			</Connection>
+			<Connection>
+				<Source node="frame_rate" param="value" />
+				<Target node="validation" param="FrameRate" />
+			</Connection>
+			<Connection>
+				<Source node="prediction_freq" param="value" />
+				<Target node="validation" param="Prediction" />
+			</Connection>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="mel" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="num_filters" param="value" />
+				<Target node="mel" param="output_features" />
+			</Connection>
+			<Connection>
+				<Source node="frame_rate" param="value" />
+				<Target node="mel" param="output_freq" />
+			</Connection>
+			<Connection>
+				<Source node="low_freq" param="value" />
+				<Target node="mel" param="low_cut_freq" />
+			</Connection>
+			<Connection>
+				<Source node="high_freq" param="value" />
+				<Target node="mel" param="high_cut_freq" />
+			</Connection>
+			<Connection>
+				<Source node="mel" param="output" />
+				<Target node="window" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="window_length" param="value" />
+				<Target node="window" param="contextual_length_sec" />
+			</Connection>
+			<Connection>
+				<Source node="prediction_freq" param="value" />
+				<Target node="window" param="prediction_freq" />
+			</Connection>
+			<Connection>
+				<Source node="window" param="output" />
+				<Target node="output" param="value" />
+			</Connection>
+		</Connections>
+	</Compound>
+</Imaginet>
