@@ -30,6 +30,7 @@ The 'Filters' directory contains basic time-domain filtering operations:
 - LowPassFilter: Allows low-frequency signals to pass through while attenuating high frequencies
 - HighPassFilter: Allows high-frequency signals to pass through while attenuating low frequencies
 - BandPassFilter: Allows frequencies within a specific range to pass through
+- Filter: Template that applies a low-pass, high-pass or band-pass filter chosen by a Mode option (LowPassFilter, HighPassFilter); listed under Templates
 
 ## MachineLearning
 The 'MachineLearning' directory contains units related to machine learning workflows:
