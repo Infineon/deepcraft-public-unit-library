@@ -79,5 +79,6 @@ The 'Radar' directory contains radar-specific signal processing units:
 ## IMU
 The 'IMU' directory contains Inertial Measurement Unit (IMU) and motion-related processing units:
 - RotateIMU: Rotates IMU sensor data
+- ImuPreprocessor: Template that turns accelerometer and gyroscope samples into windows for a model (RotateIMU, LowPassFilter, SlidingWindow); listed under Templates/IMU
 - Rotate3DVector: Rotates 3D vectors in space
 - SOH: State of Health monitoring for IMU sensors
