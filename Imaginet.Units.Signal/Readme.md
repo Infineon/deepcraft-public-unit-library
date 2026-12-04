@@ -24,6 +24,7 @@ The 'Transforms' directory contains general-purpose units that convert signals f
 - RealFft: Implements the Fast Fourier Transform for real numbers only
 - RealFft2D: Applies the real Fast Fourier Transform over two axes (2D real FFT, real input)
 - IRealFft: Implements the inverse of RealFft, recovering a real-valued signal
+- SpectralFeatures: Template that turns any sensor stream into per-channel spectra, with optional power, mel bands and decibels (SlidingWindow, Hann, RealFft, Norm, MelFilterbank, PowToDb); listed under Templates
 
 ## Filters
 The 'Filters' directory contains basic time-domain filtering operations:
