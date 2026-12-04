@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.Filter">
+		<DisplayName>Filter</DisplayName>
+		<DisplayPath>/Templates</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Remove noise or keep one frequency band of a signal, with the kind of filter chosen by one option. A starting point for cleaning up a signal before further processing.
+
+			Mode chooses what passes:
+			- Low pass: frequencies below High Cutoff. Use it to smooth away noise and vibration.
+			- High pass: frequencies above Low Cutoff. Use it to remove drift, offset or gravity.
+			- Band pass: frequencies between Low Cutoff and High Cutoff. Use it to keep one band, such as a heartbeat or a vibration.
+
+			Each cutoff always marks the same edge, so switching Mode keeps your settings; a cutoff the mode doesn't use is ignored.
+
+			The input can be any shape, Float32; every element is filtered on its own over time. The sample rate comes from the input, and the output has the same shape and rate. The filters are first order: at a cutoff a frequency keeps about 70% of its amplitude, and attenuation grows by 6 dB per octave beyond it, so leave some distance between a cutoff and what it should remove.
+
+			Settings you are expected to change: Mode, and the cutoff or cutoffs it uses. Each cutoff must be above 0 Hz and below half the sample rate.
+
+			Inside, a Low Pass Filter feeds a High Pass Filter; Mode sets the stage it doesn't use to pass the signal through unchanged. Open this unit, or chain Low Pass Filter and High Pass Filter directly, to change that.
+
+			<Header>Usage</Header>
+			Use the Filter to remove noise, drift or interference from sensor data, audio or any time series before features or a model.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="input" x="-400" y="200" enabled="true" name="Input" param="input">
+				<Description>Signal to filter, any shape, Float32. Each element is filtered separately over time at the input's sample rate.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="mode" x="-400" y="450" enabled="true" name="Mode" param="mode">
+				<Description>Which frequencies pass: below High Cutoff (Low pass), above Low Cutoff (High pass), or between them (Band pass).</Description>
+				<DefaultValue>0</DefaultValue>
+				<MinValue>0</MinValue>
+				<MaxValue>2</MaxValue>
+				<OneOf>
+					<Item text="Low pass">0</Item>
+					<Item text="High pass">1</Item>
+					<Item text="Band pass">2</Item>
+				</OneOf>
+			</Int32OptionNode>
+			<DoubleOptionNode id="low_cutoff" x="-400" y="550" enabled="true" name="Low Cutoff (Hz)" param="low_cutoff">
+				<Description>Lower edge: frequencies below it are attenuated. Used by High pass and Band pass.</Description>
+				<DefaultValue>1</DefaultValue>
+			</DoubleOptionNode>
+			<DoubleOptionNode id="high_cutoff" x="-400" y="650" enabled="true" name="High Cutoff (Hz)" param="high_cutoff">
+				<Description>Upper edge: frequencies above it are attenuated. Used by Low pass and Band pass. Must be below half the sample rate.</Description>
+				<DefaultValue>10</DefaultValue>
+			</DoubleOptionNode>
+			<AssertNode id="validation" x="0" y="-150" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+					<Input param="Mode" type="Integer" />
+					<Input param="Low" type="Real" />
+					<Input param="High" type="Real" />
+				</Inputs>
+				<Tests>
+					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
+					<Test assert="Mode != 1 &amp;&amp; High &lt;= 0" error="High Cutoff must be above 0 Hz, but it's {High} Hz." />
+					<Test assert="Mode != 1 &amp;&amp; High &gt;= Input.rate / 2" error="High Cutoff ({High} Hz) must be below half the sample rate ({Input.rate / 2} Hz). Decrease High Cutoff." />
+					<Test assert="Mode != 0 &amp;&amp; Low &lt;= 0" error="Low Cutoff must be above 0 Hz, but it's {Low} Hz." />
+					<Test assert="Mode != 0 &amp;&amp; Low &gt;= Input.rate / 2" error="Low Cutoff ({Low} Hz) must be below half the sample rate ({Input.rate / 2} Hz). Decrease Low Cutoff." />
+					<Test assert="Mode == 2 &amp;&amp; Low &gt;= High" error="Low Cutoff ({Low} Hz) must be below High Cutoff ({High} Hz) for Band pass. Lower Low Cutoff or raise High Cutoff." />
+				</Tests>
+			</AssertNode>
+			<ExpressionNode id="lowpass_cutoff" x="0" y="450" enabled="true" name="Low Pass Cutoff">
+				<Expression type="Real" output="Output">Mode == 1 ? 1000000000.0 : High</Expression>
+				<Input param="Mode" type="Integer" />
+				<Input param="High" type="Real" />
+			</ExpressionNode>
+			<ExpressionNode id="highpass_cutoff" x="400" y="450" enabled="true" name="High Pass Cutoff">
+				<Expression type="Real" output="Output">Mode == 0 ? 0.0 : Low</Expression>
+				<Input param="Mode" type="Integer" />
+				<Input param="Low" type="Real" />
+			</ExpressionNode>
+			<UnitNode id="lowpass" x="0" y="200" enabled="true" name="Remove Above High Cutoff" unit="Imaginet.Units.Filter.LowPassFilter">
+				<DoubleArgument param="cutoff_freq">10</DoubleArgument>
+			</UnitNode>
+			<UnitNode id="highpass" x="400" y="200" enabled="true" name="Remove Below Low Cutoff" unit="Imaginet.Units.Filter.HighPassFilter">
+				<DoubleArgument param="cutoff_freq">0</DoubleArgument>
+			</UnitNode>
+			<TensorOutputNode id="output" param="output" x="800" y="200" enabled="true" name="Output">
+				<Description>Filtered signal, with the same shape, type and rate as the input.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="validation" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="mode" param="value" />
+				<Target node="validation" param="Mode" />
+			</Connection>
+			<Connection>
+				<Source node="low_cutoff" param="value" />
+				<Target node="validation" param="Low" />
+			</Connection>
+			<Connection>
+				<Source node="high_cutoff" param="value" />
+				<Target node="validation" param="High" />
+			</Connection>
+			<Connection>
+				<Source node="mode" param="value" />
+				<Target node="lowpass_cutoff" param="Mode" />
+			</Connection>
+			<Connection>
+				<Source node="high_cutoff" param="value" />
+				<Target node="lowpass_cutoff" param="High" />
+			</Connection>
+			<Connection>
+				<Source node="mode" param="value" />
+				<Target node="highpass_cutoff" param="Mode" />
+			</Connection>
+			<Connection>
+				<Source node="low_cutoff" param="value" />
+				<Target node="highpass_cutoff" param="Low" />
+			</Connection>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="lowpass" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="lowpass_cutoff" param="output" />
+				<Target node="lowpass" param="cutoff_freq" />
+			</Connection>
+			<Connection>
+				<Source node="lowpass" param="output" />
+				<Target node="highpass" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="highpass_cutoff" param="output" />
+				<Target node="highpass" param="cutoff_freq" />
+			</Connection>
+			<Connection>
+				<Source node="highpass" param="output" />
+				<Target node="output" param="value" />
+			</Connection>
+		</Connections>
+	</Compound>
+</Imaginet>
