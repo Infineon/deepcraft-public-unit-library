@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.ImuPreprocessor">
+		<DisplayName>IMU Preprocessor</DisplayName>
+		<DisplayPath>/Templates/IMU</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Turn a stream of accelerometer and gyroscope samples into overlapping windows of motion, ready for a model. A starting point for motion projects: place it after the IMU and connect its output to a model.
+
+			Each sample goes through three steps:
+			1. Rotate IMU: turns both sensors by the same fixed angle, so a board mounted at an angle reads like one lying flat. At 0 degrees, the default, the data passes through unchanged.
+			2. Low Pass Filter: smooths away vibration and sensor noise above the cutoff frequency. Gravity stays in the signal, so the model can still tell how the device is held.
+			3. Sliding Window: collects the last Window Length samples and outputs them every Stride samples.
+
+			The input is one IMU sample [2, 3] per step, Float32: accelerometer x, y, z, then gyroscope x, y, z. The sample rate comes from the input. The defaults suit the BMI270 on the PSOC Edge E84 AI Kit at 50 Hz: a 1-second window of 50 samples every 10 samples, which is 5 windows per second and matches how often the DEEPCRAFT deploy-motion example passes data to the model.
+
+			Settings you are expected to change: Window Length to fit the duration of the motions you classify, Stride to trade prediction rate against processing time, and Cutoff Frequency to keep faster motions. Set Rotation (Degrees) and Rotation Axis when the sensor is mounted at an angle to the device.
+
+			To change anything else, such as adding a High Pass Filter to remove gravity, open this unit, or rebuild the chain from Rotate IMU, Low Pass Filter and Sliding Window.
+
+			<Header>Usage</Header>
+			Use the IMU Preprocessor for gesture, movement type or activity projects on a 6-axis IMU, when your model takes a window of raw motion samples.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="input" x="-400" y="200" enabled="true" name="Input" param="input">
+				<Description>One IMU sample [2, 3], Float32: accelerometer x, y, z, then gyroscope x, y, z, such as the BMI270 on the PSOC Edge E84 AI Kit at 50 Hz.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="rotation_deg" x="-400" y="450" enabled="true" name="Rotation (Degrees)" param="rotation_deg">
+				<Description>Angle to turn both sensors by, counter-clockwise seen along the positive Rotation Axis. Leave at 0 when the sensor sits flat in the device.</Description>
+				<DefaultValue>0</DefaultValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="rotation_axis" x="-400" y="550" enabled="true" name="Rotation Axis" param="rotation_axis">
+				<Description>Axis to turn around: 0 for x, 1 for y, 2 for z.</Description>
+				<DefaultValue>2</DefaultValue>
+				<MinValue>0</MinValue>
+				<MaxValue>2</MaxValue>
+			</Int32OptionNode>
+			<DoubleOptionNode id="cutoff_freq" x="-400" y="650" enabled="true" name="Cutoff Frequency (Hz)" param="cutoff_freq">
+				<Description>Motion faster than this is smoothed away. Must be below half the sample rate. Human motion is mostly below 10 Hz; raise it for fast, sharp gestures.</Description>
+				<DefaultValue>10</DefaultValue>
+			</DoubleOptionNode>
+			<Int32OptionNode id="window_length" x="-400" y="750" enabled="true" name="Window Length (samples)" param="window_length">
+				<Description>Number of samples in each window. At 50 Hz, the default 50 is 1 second; make it long enough to hold one whole motion.</Description>
+				<DefaultValue>50</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="stride" x="-400" y="850" enabled="true" name="Stride (samples)" param="stride">
+				<Description>Number of new samples between windows. Smaller values give more frequent predictions and more processing. Must not be larger than Window Length.</Description>
+				<DefaultValue>10</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<AssertNode id="validation" x="0" y="-100" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+					<Input param="Cutoff" type="Real" />
+					<Input param="WindowLength" type="Integer" />
+					<Input param="Stride" type="Integer" />
+				</Inputs>
+				<Tests>
+					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
+					<Test assert="Input.shape.count != 2 || Input.shape.size(0) != 3 || Input.shape.size(1) != 2" error="IMU Preprocessor needs one IMU sample [2, 3] per step, accelerometer x, y, z then gyroscope x, y, z, but the input has shape {Input.shape}. Connect a 6-axis IMU, or reshape its data to [2, 3]." />
+					<Test assert="Cutoff &lt;= 0" error="Cutoff Frequency must be above 0 Hz, but it's {Cutoff} Hz." />
+					<Test assert="Cutoff &gt;= Input.rate / 2" error="Cutoff Frequency ({Cutoff} Hz) must be below half the sample rate ({Input.rate / 2} Hz). Decrease Cutoff Frequency." />
+					<Test assert="Stride &gt; WindowLength" error="Stride ({Stride} samples) can't be larger than Window Length ({WindowLength} samples). Decrease Stride or increase Window Length." />
+				</Tests>
+			</AssertNode>
+			<UnitNode id="rotate" x="0" y="200" enabled="true" name="Align Sensor Axes" unit="Imaginet.Units.Common.RotateIMU">
+				<Int32Argument param="rotation_deg">0</Int32Argument>
+				<Int32Argument param="index">2</Int32Argument>
+			</UnitNode>
+			<UnitNode id="filter" x="400" y="200" enabled="true" name="Smooth Motion" unit="Imaginet.Units.Filter.LowPassFilter">
+				<DoubleArgument param="cutoff_freq">10</DoubleArgument>
+			</UnitNode>
+			<ExpressionNode id="window_shape" x="400" y="450" enabled="true" name="Window Shape">
+				<Expression type="Shape" output="Output">Input.shape.insert(-1, WindowLength)</Expression>
+				<Input param="WindowLength" type="Integer" />
+				<Input param="Input" type="Tensor" />
+			</ExpressionNode>
+			<ExpressionNode id="stride_points" x="400" y="650" enabled="true" name="Stride in Data Points">
+				<Expression type="Integer" output="Output">Input.shape.flat * Stride</Expression>
+				<Input param="Stride" type="Integer" />
+				<Input param="Input" type="Tensor" />
+			</ExpressionNode>
+			<UnitNode id="window" x="800" y="200" enabled="true" name="Window Samples" unit="Imaginet.Units.Signal.SlidingWindow">
+				<ShapeArgument param="window_shape">[50,2,3]</ShapeArgument>
+				<Int32Argument param="stride">60</Int32Argument>
+			</UnitNode>
+			<TensorOutputNode id="output" param="output" x="1200" y="200" enabled="true" name="Output">
+				<Description>[Window Length, 2, 3]: the last Window Length filtered samples, each accelerometer x, y, z then gyroscope x, y, z. One window every Stride samples: 5 per second with the defaults.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="validation" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="cutoff_freq" param="value" />
+				<Target node="validation" param="Cutoff" />
+			</Connection>
+			<Connection>
+				<Source node="window_length" param="value" />
+				<Target node="validation" param="WindowLength" />
+			</Connection>
+			<Connection>
+				<Source node="stride" param="value" />
+				<Target node="validation" param="Stride" />
+			</Connection>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="rotate" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="rotation_deg" param="value" />
+				<Target node="rotate" param="rotation_deg" />
+			</Connection>
+			<Connection>
+				<Source node="rotation_axis" param="value" />
+				<Target node="rotate" param="index" />
+			</Connection>
+			<Connection>
+				<Source node="rotate" param="output" />
+				<Target node="filter" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="cutoff_freq" param="value" />
+				<Target node="filter" param="cutoff_freq" />
+			</Connection>
+			<Connection>
+				<Source node="filter" param="output" />
+				<Target node="window" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="window_shape" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="window_length" param="value" />
+				<Target node="window_shape" param="WindowLength" />
+			</Connection>
+			<Connection>
+				<Source node="window_shape" param="output" />
+				<Target node="window" param="window_shape" />
+			</Connection>
+			<Connection>
+				<Source node="input" param="value" />
+				<Target node="stride_points" param="Input" />
+			</Connection>
+			<Connection>
+				<Source node="stride" param="value" />
+				<Target node="stride_points" param="Stride" />
+			</Connection>
+			<Connection>
+				<Source node="stride_points" param="output" />
+				<Target node="window" param="stride" />
+			</Connection>
+			<Connection>
+				<Source node="window" param="output" />
+				<Target node="output" param="value" />
+			</Connection>
+		</Connections>
+	</Compound>
+</Imaginet>
