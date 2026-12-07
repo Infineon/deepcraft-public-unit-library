@@ -5,9 +5,11 @@
 		<DisplayPath>/Machine Learning/Augmentation</DisplayPath>
 		<Description>
 			<Header>Description</Header>
-			A premade audio augmentation pipeline that chains Gain, Soft Clip, Distance Attenuation, and Reverb in series. Each stage can be tuned independently or left at its default to act as a passthrough.
+			A premade audio augmentation pipeline that chains Gain, Soft Clip, Distance Attenuation, and Reverb in series. Each stage has its own switch, and can be tuned independently or left at its default to act as a passthrough.
 
-			Default parameter values produce an unchanged signal (0 dB gain, distance equals reference, reverb wet level 0).
+			Turn a stage's switch off to leave it out entirely: it is removed from the generated code, and its options are hidden on the node. All stages are on by default.
+
+			With every stage off, the signal passes through unchanged. With every stage on at its defaults, the level and room are unchanged (0 dB gain, distance equals reference, reverb wet level 0), but Soft Clip rounds peaks and Distance still delays the signal by Distance ÷ Speed of Sound.
 
 			Supports float32 only.
 
@@ -21,88 +23,110 @@
 				<Description>Audio input signal. Supports float32 only.</Description>
 			</TensorInputNode>
 
-			<!-- Gain — amplify or attenuate the signal level. Bypass: set to 0 dB. -->
+			<!-- Gain — amplify or attenuate the signal level. -->
+			<BooleanOptionNode id="opt_use_gain" x="-500" y="50" enabled="true" name="Gain" param="use_gain">
+				<Description>Gain: Apply the Gain stage. Turn off to leave it out and hide its options.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
+
 			<DoubleOptionNode id="opt_gain_db" x="-500" y="100" enabled="true" name="Gain (dB)" param="gain_db">
-				<Description>Gain: Volume adjustment in decibels. Positive values amplify, negative attenuate. Set to 0 dB to bypass this stage.</Description>
+				<Description>Gain: Volume adjustment in decibels. Positive values amplify, negative attenuate. 0 dB leaves the level unchanged.</Description>
 				<DefaultValue>0</DefaultValue>
 				<MinValue>-120</MinValue>
 				<MaxValue>120</MaxValue>
 			</DoubleOptionNode>
 
-			<!-- SoftClip — tanh saturation, always active, transparent for signals in [-1, 1] -->
+			<!-- SoftClip — tanh saturation -->
+			<BooleanOptionNode id="opt_use_softclip" x="-500" y="150" enabled="true" name="Soft Clip" param="use_softclip">
+				<Description>Soft Clip: Saturate the signal smoothly with tanh, so values pushed past [-1, 1] by Gain stay inside it. Quieter signals are compressed slightly too: a peak of 0.5 becomes about 0.46.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
 
-			<!-- Distance Attenuation — simulate spatial distance. Bypass: set distance equal to reference distance. -->
-			<DoubleOptionNode id="opt_distance" x="-500" y="200" enabled="true" name="Distance: Source (m)" param="distance_m">
-				<Description>Distance: Simulated distance to the sound source in metres. Larger values reduce volume, roll off high frequencies, and add propagation delay. Set equal to reference distance to bypass.</Description>
+			<!-- Distance Attenuation — simulate spatial distance. -->
+			<BooleanOptionNode id="opt_use_distance" x="-500" y="200" enabled="true" name="Distance" param="use_distance">
+				<Description>Distance: Apply the Distance Attenuation stage. Turn off to leave it out and hide its options.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
+
+			<DoubleOptionNode id="opt_distance" x="-500" y="250" enabled="true" name="Distance: Source (m)" param="distance_m">
+				<Description>Distance: Simulated distance to the sound source in metres. Larger values reduce volume, roll off high frequencies, and add propagation delay. Equal to reference distance leaves the signal unchanged.</Description>
 				<DefaultValue>1</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>10000</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_ref_distance" x="-500" y="250" enabled="true" name="Distance: Reference (m)" param="ref_distance_m">
+			<DoubleOptionNode id="opt_ref_distance" x="-500" y="300" enabled="true" name="Distance: Reference (m)" param="ref_distance_m">
 				<Description>Distance: Baseline distance where the signal is unaltered (0 dB gain, no filtering).</Description>
 				<DefaultValue>1</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>10000</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_speed" x="-500" y="300" enabled="true" name="Distance: Speed of Sound (m/s)" param="speed_of_sound">
+			<DoubleOptionNode id="opt_speed" x="-500" y="350" enabled="true" name="Distance: Speed of Sound (m/s)" param="speed_of_sound">
 				<Description>Distance: Speed of sound for propagation delay computation. Default 343 m/s (dry air at 20 C).</Description>
 				<DefaultValue>343</DefaultValue>
 				<MinValue>1</MinValue>
 				<MaxValue>100000</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_base_cutoff" x="-500" y="350" enabled="true" name="Distance: Base Cutoff (Hz)" param="base_cutoff">
+			<DoubleOptionNode id="opt_base_cutoff" x="-500" y="400" enabled="true" name="Distance: Base Cutoff (Hz)" param="base_cutoff">
 				<Description>Distance: Low-pass cutoff at reference distance. Air absorption reduces this as distance increases, darkening the sound.</Description>
 				<DefaultValue>20000</DefaultValue>
 				<MinValue>1</MinValue>
 				<MaxValue>100000</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_absorption" x="-500" y="400" enabled="true" name="Distance: Absorption Rate" param="absorption_rate">
+			<DoubleOptionNode id="opt_absorption" x="-500" y="450" enabled="true" name="Distance: Absorption Rate" param="absorption_rate">
 				<Description>Distance: How quickly high frequencies roll off with distance. Typical range 0.001 to 0.1.</Description>
 				<DefaultValue>0.01</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>1</MaxValue>
 			</DoubleOptionNode>
 
-			<!-- Reverb — simulate room reflections. Bypass: set wet level to 0. -->
-			<DoubleOptionNode id="opt_room_size" x="-500" y="500" enabled="true" name="Reverb: Room Size" param="room_size">
+			<!-- Reverb — simulate room reflections. -->
+			<BooleanOptionNode id="opt_use_reverb" x="-500" y="500" enabled="true" name="Reverb" param="use_reverb">
+				<Description>Reverb: Apply the Reverb stage. Turn off to leave it out and hide its options.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
+
+			<DoubleOptionNode id="opt_room_size" x="-500" y="550" enabled="true" name="Reverb: Room Size" param="room_size">
 				<Description>Reverb: Controls tail length. 0 = small room (short decay), 1 = large hall (long decay).</Description>
 				<DefaultValue>0.5</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>1</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_damping" x="-500" y="550" enabled="true" name="Reverb: Damping" param="damping">
+			<DoubleOptionNode id="opt_damping" x="-500" y="600" enabled="true" name="Reverb: Damping" param="damping">
 				<Description>Reverb: High-frequency absorption in the reverb tail. 0 = bright, 1 = dark.</Description>
 				<DefaultValue>0.5</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>1</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_reverb_wet" x="-500" y="600" enabled="true" name="Reverb: Wet Level" param="reverb_wet">
+			<DoubleOptionNode id="opt_reverb_wet" x="-500" y="650" enabled="true" name="Reverb: Wet Level" param="reverb_wet">
 				<Description>Reverb: Amount of reverberated signal. Set to 0 to bypass the reverb stage entirely.</Description>
 				<DefaultValue>0</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>10</MaxValue>
 			</DoubleOptionNode>
 
-			<DoubleOptionNode id="opt_reverb_dry" x="-500" y="650" enabled="true" name="Reverb: Dry Level" param="reverb_dry">
+			<DoubleOptionNode id="opt_reverb_dry" x="-500" y="700" enabled="true" name="Reverb: Dry Level" param="reverb_dry">
 				<Description>Reverb: Amount of original signal passed through. Reduce to make reverb more prominent.</Description>
 				<DefaultValue>1</DefaultValue>
 				<MinValue>0</MinValue>
 				<MaxValue>10</MaxValue>
 			</DoubleOptionNode>
 
-			<!-- Processing units -->
+			<!-- Processing units, each on the true branch of its stage's Conditional -->
+			<ConditionalNode id="if_gain" x="-150" y="600" enabled="true" name="If Gain" />
 			<UnitNode id="unit_gain" x="0" y="400" enabled="true" unit="Imaginet.Units.Math.Gain">
 				<DoubleArgument param="gain_db">0</DoubleArgument>
 			</UnitNode>
 
+			<ConditionalNode id="if_softclip" x="200" y="600" enabled="true" name="If Soft Clip" />
 			<UnitNode id="unit_softclip" x="350" y="400" enabled="true" unit="Imaginet.Units.Math.SoftClip" />
 
+			<ConditionalNode id="if_distance" x="550" y="600" enabled="true" name="If Distance" />
 			<UnitNode id="unit_distance" x="700" y="400" enabled="true" unit="Imaginet.Units.Signal.DistanceAttenuation">
 				<DoubleArgument param="distance_m">1</DoubleArgument>
 				<DoubleArgument param="ref_distance_m">1</DoubleArgument>
@@ -111,6 +135,7 @@
 				<DoubleArgument param="absorption_rate">0.01</DoubleArgument>
 			</UnitNode>
 
+			<ConditionalNode id="if_reverb" x="900" y="600" enabled="true" name="If Reverb" />
 			<UnitNode id="unit_reverb" x="1050" y="400" enabled="true" unit="Imaginet.Units.Signal.Reverb">
 				<DoubleArgument param="room_size">0.5</DoubleArgument>
 				<DoubleArgument param="damping">0.5</DoubleArgument>
@@ -125,25 +150,74 @@
 		</Nodes>
 
 		<Connections>
-			<!-- Signal chain: Input -> Gain -> SoftClip -> DistanceAttenuation -> Reverb -> Output -->
+			<!-- Signal chain: Input -> Gain -> SoftClip -> DistanceAttenuation -> Reverb -> Output.
+			     Each stage sits on its Conditional's true branch; the false branch bypasses it. -->
 			<Connection>
 				<Source node="input_node" param="value" />
+				<Target node="if_gain" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="opt_use_gain" param="value" />
+				<Target node="if_gain" param="condition" />
+			</Connection>
+			<Connection>
+				<Source node="if_gain" param="if_true" />
 				<Target node="unit_gain" param="input" />
 			</Connection>
 			<Connection>
 				<Source node="unit_gain" param="output" />
+				<Target node="if_softclip" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="if_gain" param="if_false" />
+				<Target node="if_softclip" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="opt_use_softclip" param="value" />
+				<Target node="if_softclip" param="condition" />
+			</Connection>
+			<Connection>
+				<Source node="if_softclip" param="if_true" />
 				<Target node="unit_softclip" param="input" />
 			</Connection>
 			<Connection>
 				<Source node="unit_softclip" param="output" />
+				<Target node="if_distance" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="if_softclip" param="if_false" />
+				<Target node="if_distance" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="opt_use_distance" param="value" />
+				<Target node="if_distance" param="condition" />
+			</Connection>
+			<Connection>
+				<Source node="if_distance" param="if_true" />
 				<Target node="unit_distance" param="input" />
 			</Connection>
 			<Connection>
 				<Source node="unit_distance" param="output" />
+				<Target node="if_reverb" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="if_distance" param="if_false" />
+				<Target node="if_reverb" param="input" />
+			</Connection>
+			<Connection>
+				<Source node="opt_use_reverb" param="value" />
+				<Target node="if_reverb" param="condition" />
+			</Connection>
+			<Connection>
+				<Source node="if_reverb" param="if_true" />
 				<Target node="unit_reverb" param="input" />
 			</Connection>
 			<Connection>
 				<Source node="unit_reverb" param="output" />
+				<Target node="output_node" param="value" />
+			</Connection>
+			<Connection>
+				<Source node="if_reverb" param="if_false" />
 				<Target node="output_node" param="value" />
 			</Connection>
 

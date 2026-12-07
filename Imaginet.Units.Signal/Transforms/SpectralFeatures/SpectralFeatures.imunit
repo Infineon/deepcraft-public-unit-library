@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Imaginet version="2.0.0.0">
+	<Compound unit="Imaginet.Units.Signal.SpectralFeatures">
+		<DisplayName>Spectral Features</DisplayName>
+		<DisplayPath>/Templates</DisplayPath>
+		<Description>
+			<Header>Description</Header>
+			Turn a stream from any sensor into the frequency content of each channel, frame by frame. A starting point when a model should see how strongly a signal vibrates or oscillates at each frequency, rather than the raw samples.
+
+			Each frame goes through these steps:
+			1. Sliding Window: collects the last Window Length samples of every channel and starts a new frame every Hop samples.
+			2. Hann window along time, so the edges of the frame don't show up as false frequencies.
+			3. Real Fast Fourier Transform and magnitude: Window Length / 2 + 1 frequency bins per channel, from 0 Hz up to half the sample rate. Any Window Length works, not only powers of two.
+			4. Power (on by default): squares the magnitude.
+			5. Mel (off by default): sums the bins into Number of Mel Filters bands between Mel Low Frequency and Mel High Frequency, narrow at low frequencies and wide at high ones.
+			6. Decibels (off by default): converts power to dB, 10 log10, keeping 80 dB below the frame's loudest value. Needs Power on.
+
+			The input is one sample per step, Float32, with one value per channel: [channels], such as [3] for an accelerometer or [1] for a microphone. The sample rate comes from the input. The output is [channels, Window Length / 2 + 1], or [channels, Number of Mel Filters] with Mel on, at the sample rate / Hop frames per second. With the defaults, 64-sample frames every 32 samples, a [3] accelerometer at 50 Hz gives [3, 33] about 1.6 times a second, with bins 0.78 Hz apart.
+
+			Settings you are expected to change: Window Length for finer frequency detail (bins are sample rate / Window Length apart) against slower reaction, Hop for how often a frame is produced, and Power, Mel and Decibels to match what your model expects. Mel suits audio; for vibration and motion, plain bins usually work better. Mel High Frequency 0 means half the sample rate.
+
+			To change anything else, such as the window function, open this unit, or rebuild the chain from Sliding Window, Hann, Real Fast Fourier Transform, Norm, Mel Filterbank and Power to dB.
+
+			<Header>Usage</Header>
+			Use Spectral Features for vibration monitoring, machine condition, activity recognition or audio, when your model takes a spectrum or spectrogram instead of raw samples.
+		</Description>
+		<Nodes>
+			<TensorInputNode id="input" x="-600" y="200" enabled="true" name="Input" param="input">
+				<Description>One sample per step, Float32, one value per channel: [channels], such as [3] for an accelerometer or [1] for a microphone.</Description>
+			</TensorInputNode>
+			<Int32OptionNode id="window_length" x="-600" y="400" enabled="true" name="Window Length (samples)" param="window_length">
+				<Description>Samples per frame. Longer frames give finer frequency bins (sample rate / Window Length apart) but react more slowly. Any length of 2 or more works.</Description>
+				<DefaultValue>64</DefaultValue>
+				<MinValue>2</MinValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="hop" x="-600" y="500" enabled="true" name="Hop (samples)" param="hop">
+				<Description>Samples between the starts of two frames. Half the Window Length gives 50% overlap. Must not be larger than Window Length.</Description>
+				<DefaultValue>32</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<BooleanOptionNode id="power" x="-600" y="600" enabled="true" name="Power" param="power">
+				<Description>Output the power (magnitude squared) of each bin instead of its magnitude. Needed for Decibels.</Description>
+				<DefaultValue>true</DefaultValue>
+			</BooleanOptionNode>
+			<BooleanOptionNode id="use_mel" x="-600" y="700" enabled="true" name="Mel" param="use_mel">
+				<Description>Sum the bins into mel bands, narrow at low frequencies and wide at high ones, as for audio. The output then has Number of Mel Filters values per channel.</Description>
+				<DefaultValue>false</DefaultValue>
+			</BooleanOptionNode>
+			<Int32OptionNode id="num_filters" x="-600" y="800" enabled="true" name="Number of Mel Filters" param="num_filters">
+				<Description>Mel bands per channel when Mel is on. Must be fewer than the Window Length / 2 + 1 bins.</Description>
+				<DefaultValue>16</DefaultValue>
+				<MinValue>1</MinValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="mel_low" x="-600" y="900" enabled="true" name="Mel Low Frequency (Hz)" param="mel_low">
+				<Description>Lowest frequency the mel bands cover when Mel is on.</Description>
+				<DefaultValue>0</DefaultValue>
+				<MinValue>0</MinValue>
+			</Int32OptionNode>
+			<Int32OptionNode id="mel_high" x="-600" y="1000" enabled="true" name="Mel High Frequency (Hz)" param="mel_high">
+				<Description>Highest frequency the mel bands cover when Mel is on. 0 means half the sample rate; otherwise it must be at or below it.</Description>
+				<DefaultValue>0</DefaultValue>
+				<MinValue>0</MinValue>
+			</Int32OptionNode>
+			<BooleanOptionNode id="decibels" x="-600" y="1100" enabled="true" name="Decibels" param="decibels">
+				<Description>Convert the power to dB, 10 log10, keeping 80 dB below the frame's loudest value. Needs Power on.</Description>
+				<DefaultValue>false</DefaultValue>
+			</BooleanOptionNode>
+			<ExpressionNode id="sample_rate" x="-200" y="800" enabled="true" name="Sample Rate">
+				<Expression type="Integer" output="Output">Input.rate.round</Expression>
+				<Input param="Input" type="Tensor" />
+			</ExpressionNode>
+			<ExpressionNode id="mel_high_hz" x="-200" y="1000" enabled="true" name="Mel High Frequency">
+				<Expression type="Integer" output="Output">High == 0 ? Math.floor(Input.rate / 2) : High</Expression>
+				<Input param="High" type="Integer" />
+				<Input param="Input" type="Tensor" />
+			</ExpressionNode>
+			<AssertNode id="validation" x="-200" y="-200" enabled="true" name="Validation">
+				<Inputs>
+					<Input param="Input" type="Tensor" />
+					<Input param="WindowLength" type="Integer" />
+					<Input param="Hop" type="Integer" />
+					<Input param="Power" type="Boolean" />
+					<Input param="Mel" type="Boolean" />
+					<Input param="Filters" type="Integer" />
+					<Input param="Low" type="Integer" />
+					<Input param="High" type="Integer" />
+					<Input param="Decibels" type="Boolean" />
+				</Inputs>
+				<Tests>
+					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
+					<Test assert="Input.shape.count != 1" error="Spectral Features needs one sample per step with one value per channel, [channels], but the input has shape {Input.shape}. Add a Reshape unit before this one to flatten it." />
+					<Test assert="Hop &gt; WindowLength" error="Hop ({Hop} samples) can't be larger than Window Length ({WindowLength} samples). Decrease Hop or increase Window Length." />
+					<Test assert="Decibels &amp;&amp; !Power" error="Decibels converts power, but Power is off. Turn on Power, or turn off Decibels." />
+					<Test assert="Mel &amp;&amp; Filters &gt;= Math.floor(WindowLength / 2) + 1" error="Number of Mel Filters ({Filters}) must be fewer than the {Math.floor(WindowLength / 2) + 1} frequency bins of a {WindowLength}-sample window. Decrease Number of Mel Filters or increase Window Length." />
+					<Test assert="Mel &amp;&amp; High &gt; Input.rate / 2" error="Mel High Frequency ({High} Hz) must be at or below half the sample rate ({Input.rate / 2} Hz). Decrease it, or set it to 0 for half the sample rate." />
+					<Test assert="Mel &amp;&amp; Low &gt;= High" error="Mel Low Frequency ({Low} Hz) must be below Mel High Frequency ({High} Hz). Lower Mel Low Frequency or raise Mel High Frequency." />
+				</Tests>
+			</AssertNode>
+			<ExpressionNode id="window_shape" x="-200" y="400" enabled="true" name="Window Shape">
+				<Expression type="Shape" output="Output">Input.shape.insert(-1, WindowLength)</Expression>
+				<Input param="WindowLength" type="Integer" />
+				<Input param="Input" type="Tensor" />
+			</ExpressionNode>
+			<ExpressionNode id="stride_points" x="-200" y="550" enabled="true" name="Hop in Data Points">
+				<Expression type="Integer" output="Output">Input.shape.flat * Hop</Expression>
+				<Input param="Hop" type="Integer" />
+				<Input param="Input" type="Tensor" />
+			</ExpressionNode>
+			<UnitNode id="frames" x="200" y="200" enabled="true" name="Frames" unit="Imaginet.Units.Signal.SlidingWindow">
+				<ShapeArgument param="window_shape">[64,1]</ShapeArgument>
+				<Int32Argument param="stride">32</Int32Argument>
+			</UnitNode>
+			<UnitNode id="per_channel" x="500" y="200" enabled="true" name="Channels First" unit="Imaginet.Units.Math.Transpose" />
+			<UnitNode id="hann" x="800" y="200" enabled="true" name="Hann Window Along Time" unit="Imaginet.Units.Signal.Hann">
+				<BooleanArgument param="sym">false</BooleanArgument>
+				<Int32Argument param="axis">0</Int32Argument>
+			</UnitNode>
+			<UnitNode id="fft" x="1100" y="200" enabled="true" name="Spectrum" unit="Imaginet.Units.Signal.RealFft">
+				<Int32Argument param="axis">0</Int32Argument>
+			</UnitNode>
+			<UnitNode id="magnitude" x="1400" y="200" enabled="true" name="Magnitude" unit="Imaginet.Units.Math.Norm">
+				<Int32Argument param="axis">0</Int32Argument>
+			</UnitNode>
+			<ConditionalNode id="if_power" x="1700" y="200" enabled="true" name="If Power" />
+			<UnitNode id="square" x="2000" y="100" enabled="true" name="Power" unit="Imaginet.Units.Math.Pow">
+				<DoubleArgument param="exponent">2</DoubleArgument>
+			</UnitNode>
+			<ConditionalNode id="if_mel" x="2300" y="200" enabled="true" name="If Mel" />
+			<UnitNode id="mel" x="2600" y="100" enabled="true" name="Mel Bands" unit="Imaginet.Units.Signal.MelFilterbank" />
+			<ConditionalNode id="if_db" x="2900" y="200" enabled="true" name="If Decibels" />
+			<UnitNode id="db" x="3200" y="100" enabled="true" name="Decibels" unit="Imaginet.Units.Signal.PowToDb" />
+			<TensorOutputNode id="output" param="output" x="3500" y="200" enabled="true" name="Output">
+				<Description>[channels, Window Length / 2 + 1] frequency bins from 0 Hz to half the sample rate, or [channels, Number of Mel Filters] with Mel on; one frame every Hop samples.</Description>
+			</TensorOutputNode>
+		</Nodes>
+		<Connections>
+			<Connection><Source node="input" param="value" /><Target node="validation" param="Input" /></Connection>
+			<Connection><Source node="window_length" param="value" /><Target node="validation" param="WindowLength" /></Connection>
+			<Connection><Source node="hop" param="value" /><Target node="validation" param="Hop" /></Connection>
+			<Connection><Source node="power" param="value" /><Target node="validation" param="Power" /></Connection>
+			<Connection><Source node="use_mel" param="value" /><Target node="validation" param="Mel" /></Connection>
+			<Connection><Source node="num_filters" param="value" /><Target node="validation" param="Filters" /></Connection>
+			<Connection><Source node="mel_low" param="value" /><Target node="validation" param="Low" /></Connection>
+			<Connection><Source node="mel_high_hz" param="output" /><Target node="validation" param="High" /></Connection>
+			<Connection><Source node="decibels" param="value" /><Target node="validation" param="Decibels" /></Connection>
+			<Connection><Source node="input" param="value" /><Target node="sample_rate" param="Input" /></Connection>
+			<Connection><Source node="mel_high" param="value" /><Target node="mel_high_hz" param="High" /></Connection>
+			<Connection><Source node="input" param="value" /><Target node="mel_high_hz" param="Input" /></Connection>
+			<Connection><Source node="input" param="value" /><Target node="window_shape" param="Input" /></Connection>
+			<Connection><Source node="window_length" param="value" /><Target node="window_shape" param="WindowLength" /></Connection>
+			<Connection><Source node="input" param="value" /><Target node="stride_points" param="Input" /></Connection>
+			<Connection><Source node="hop" param="value" /><Target node="stride_points" param="Hop" /></Connection>
+			<Connection><Source node="input" param="value" /><Target node="frames" param="input" /></Connection>
+			<Connection><Source node="window_shape" param="output" /><Target node="frames" param="window_shape" /></Connection>
+			<Connection><Source node="stride_points" param="output" /><Target node="frames" param="stride" /></Connection>
+			<Connection><Source node="frames" param="output" /><Target node="per_channel" param="input" /></Connection>
+			<Connection><Source node="per_channel" param="output" /><Target node="hann" param="input" /></Connection>
+			<Connection><Source node="hann" param="output" /><Target node="fft" param="input" /></Connection>
+			<Connection><Source node="fft" param="output" /><Target node="magnitude" param="input" /></Connection>
+			<Connection><Source node="magnitude" param="output" /><Target node="if_power" param="input" /></Connection>
+			<Connection><Source node="power" param="value" /><Target node="if_power" param="condition" /></Connection>
+			<Connection><Source node="if_power" param="if_true" /><Target node="square" param="input" /></Connection>
+			<Connection><Source node="square" param="output" /><Target node="if_mel" param="input" /></Connection>
+			<Connection><Source node="if_power" param="if_false" /><Target node="if_mel" param="input" /></Connection>
+			<Connection><Source node="use_mel" param="value" /><Target node="if_mel" param="condition" /></Connection>
+			<Connection><Source node="if_mel" param="if_true" /><Target node="mel" param="input" /></Connection>
+			<Connection><Source node="num_filters" param="value" /><Target node="mel" param="num_filters" /></Connection>
+			<Connection><Source node="sample_rate" param="output" /><Target node="mel" param="sample_rate" /></Connection>
+			<Connection><Source node="mel_low" param="value" /><Target node="mel" param="f_low" /></Connection>
+			<Connection><Source node="mel_high_hz" param="output" /><Target node="mel" param="f_high" /></Connection>
+			<Connection><Source node="mel" param="output" /><Target node="if_db" param="input" /></Connection>
+			<Connection><Source node="if_mel" param="if_false" /><Target node="if_db" param="input" /></Connection>
+			<Connection><Source node="decibels" param="value" /><Target node="if_db" param="condition" /></Connection>
+			<Connection><Source node="if_db" param="if_true" /><Target node="db" param="input" /></Connection>
+			<Connection><Source node="db" param="output" /><Target node="output" param="value" /></Connection>
+			<Connection><Source node="if_db" param="if_false" /><Target node="output" param="value" /></Connection>
+		</Connections>
+	</Compound>
+</Imaginet>
