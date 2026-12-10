@@ -30,15 +30,17 @@
 			</BoolOption>
 			<Int32Option
 				name="axis"
-				min="0"
+				default="-1"
+				min="-10"
 				max="9"
 				ui="textbox"
 				text="Axis"
-				description="Axis along which to apply the window, enumerated from right to left (0 is the rightmost dimension)." />
+				description="Axis along which to apply the window. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
 
-			<Expression name="d0" value="input.shape.step(axis)" description="Stride along the windowing axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the windowing axis (determines window length)." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slices orthogonal to the windowing axis." />
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Stride along the windowing axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Size of the windowing axis (determines window length)." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Number of slices orthogonal to the windowing axis." />
 
 			<BoolOption name="global_use_cmsis" text="Use CMSIS" default="false" global="true" description="Enable CMSIS-optimized implementations for ARM Cortex processors."/>
 			<External name="window_f32" assembly="Imaginet.Units.Signal" class="Imaginet.Units.Signal.Hann.Hann" call="HannTableF32(d1, sym)" description="Precomputed float32 Hann window coefficients." />

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<Imaginet version="2.0.0.0">
+<Imaginet version="2.1.0.0">
 	<Compound unit="Imaginet.Units.Signal.Fft2D">
 		<DisplayName>2D Fast Fourier Transform</DisplayName>
 		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
@@ -7,7 +7,7 @@
 			<Header>Description</Header>
 			Compute the two-dimensional 2D FFT (Fast Fourier Transform) over two axes of complex-valued input.
 
-			This compound unit applies the Fast Fourier Transform along First Axis and then along Second Axis, which gives the same result as numpy.fft.fft2 over those axes. Complex numbers are represented with rightmost dimension (axis 0) storing [real, imaginary] pairs, so this dimension must have size 2, and both axes must be greater than 0. Any size is supported along either axis.
+			This compound unit applies the Fast Fourier Transform along First Axis and then along Second Axis, which gives the same result as numpy.fft.fft2 over those axes. Complex numbers are represented with the last dimension (axis -1) storing [real, imaginary] pairs, so this dimension must have size 2, and neither axis can be the last one. Any size is supported along either axis.
 
 			Supports float32 data type only.
 
@@ -16,18 +16,18 @@
 		</Description>
 		<Nodes>
 			<TensorInputNode id="node_0" x="0" y="200" enabled="true" name="Input" param="input">
-				<Description>Complex-valued input with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs. Must have at least 3 dimensions. Supports float32 data type only.</Description>
+				<Description>Complex-valued input with the last dimension (axis -1) of size 2 storing [real, imaginary] pairs. Must have at least 3 dimensions. Supports float32 data type only.</Description>
 			</TensorInputNode>
 			<Int32OptionNode id="node_1" x="0" y="400" enabled="true" name="First Axis" param="axis_a">
-				<Description>First axis to transform, enumerated from right to left. Must be greater than 0 (axis 0 is the complex dimension).</Description>
-				<DefaultValue>1</DefaultValue>
-				<MinValue>1</MinValue>
+				<Description>First axis to transform: 0 is the first dimension. The last dimension (-1) holds the [real, imaginary] pairs, so -2 is the last axis you can choose.</Description>
+				<DefaultValue>-2</DefaultValue>
+				<MinValue>-10</MinValue>
 				<MaxValue>9</MaxValue>
 			</Int32OptionNode>
 			<Int32OptionNode id="node_2" x="0" y="550" enabled="true" name="Second Axis" param="axis_b">
-				<Description>Second axis to transform, enumerated from right to left. Must be greater than 0 and different from First Axis.</Description>
-				<DefaultValue>2</DefaultValue>
-				<MinValue>1</MinValue>
+				<Description>Second axis to transform: 0 is the first dimension. Can't be the last dimension (-1), which holds the [real, imaginary] pairs, and must be different from First Axis.</Description>
+				<DefaultValue>-3</DefaultValue>
+				<MinValue>-10</MinValue>
 				<MaxValue>9</MaxValue>
 			</Int32OptionNode>
 			<AssertNode id="node_3" x="400" y="-50" enabled="true" name="Validation">
@@ -38,17 +38,17 @@
 				</Inputs>
 				<Tests>
 					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
-					<Test assert="Input.shape.size(0) != 2" error="The first axis (axis 0) is the complex dimension and must have size 2, but it's {Input.shape.size(0)}." />
-					<Test assert="AxisA == AxisB" error="First Axis and Second Axis are both {AxisA}. Choose two different axes." />
-					<Test assert="AxisA &lt; 1 || AxisB &lt; 1" error="Axis 0 is the complex dimension, so First Axis and Second Axis must be greater than 0, but they're {AxisA} and {AxisB}." />
-					<Test assert="AxisA &gt;= Input.shape.count || AxisB &gt;= Input.shape.count" error="First Axis and Second Axis must be less than the number of input dimensions ({Input.shape.count}), but they're {AxisA} and {AxisB}. Update the axes, or give the input more dimensions." />
+					<Test assert="Input.shape.size(0) != 2" error="The last dimension holds the [real, imaginary] pairs and must have size 2, but it's {Input.shape.size(0)}." />
+					<Test assert="AxisA &lt; -Input.shape.count || AxisA &gt;= Input.shape.count || AxisB &lt; -Input.shape.count || AxisB &gt;= Input.shape.count" error="First Axis and Second Axis must be from -{Input.shape.count} to {Input.shape.count - 1} for this {Input.shape.count}D input, but they're {AxisA} and {AxisB}. Update the axes, or give the input more dimensions." />
+					<Test assert="(AxisA + Input.shape.count) % Input.shape.count == (AxisB + Input.shape.count) % Input.shape.count" error="First Axis ({AxisA}) and Second Axis ({AxisB}) are the same dimension. Choose two different axes." />
+					<Test assert="(AxisA + Input.shape.count) % Input.shape.count == Input.shape.count - 1 || (AxisB + Input.shape.count) % Input.shape.count == Input.shape.count - 1" error="The last dimension holds the [real, imaginary] pairs, so First Axis and Second Axis can't address it, but they're {AxisA} and {AxisB}. Choose axes from -{Input.shape.count} to -2." />
 				</Tests>
 			</AssertNode>
 			<UnitNode id="node_4" x="400" y="200" enabled="true" name="FFT Along First Axis" unit="Imaginet.Units.Signal.Fft">
-				<Int32Argument param="axis">1</Int32Argument>
+				<Int32Argument param="axis">-2</Int32Argument>
 			</UnitNode>
 			<UnitNode id="node_5" x="800" y="200" enabled="true" name="FFT Along Second Axis" unit="Imaginet.Units.Signal.Fft">
-				<Int32Argument param="axis">2</Int32Argument>
+				<Int32Argument param="axis">-3</Int32Argument>
 			</UnitNode>
 			<TensorOutputNode id="node_6" param="output" x="1200" y="200" enabled="true" name="Output">
 				<Description>Complex 2D spectrum with the same shape as the input.</Description>

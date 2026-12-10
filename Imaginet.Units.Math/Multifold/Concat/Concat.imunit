@@ -23,22 +23,23 @@
 			<InputSocketList name="inputs" prefix="i" text="Input " min="2" default="2" max="32"
 			                 description="Input tensor. Must have the same shape as other inputs except along the concatenation axis." />
 			
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="The axis dimension along which tensors will be joined. Axes are enumerated from right to left." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="The axis dimension along which tensors will be joined. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="inputs.first.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
 
 			<Expression name="num_inputs" value="inputs.count" description="Number of input tensors." />
-			<Expression name="sizes" value="inputs.map(t => t.shape.size(axis))" description="Size of each input along the concatenation axis." />
-			<Expression name="output_shape" value="inputs.first.shape.replace(axis, sizes.sum)" description="Output shape with the concatenation axis size equal to the sum of input axis sizes." />
+			<Expression name="sizes" value="inputs.map(t => t.shape.size(internal_axis))" description="Size of each input along the concatenation axis." />
+			<Expression name="output_shape" value="inputs.first.shape.replace(internal_axis, sizes.sum)" description="Output shape with the concatenation axis size equal to the sum of input axis sizes." />
 
-			<Expression name="step" value="output_shape.step(axis)" description="Step size for iterating along the concatenation axis." />
-			<Expression name="slot" value="output_shape.slot(axis)" description="Number of slots (iterations) needed for concatenation." />
+			<Expression name="step" value="output_shape.step(internal_axis)" description="Step size for iterating along the concatenation axis." />
+			<Expression name="slot" value="output_shape.slot(internal_axis)" description="Number of slots (iterations) needed for concatenation." />
 
-			<Expression name="byte_sizes" value="inputs.map(t => t.shape.size(axis) * step * t.type.size)" description="Number of bytes per slot to copy from each input." />
+			<Expression name="byte_sizes" value="inputs.map(t => t.shape.size(internal_axis) * step * t.type.size)" description="Number of bytes per slot to copy from each input." />
 
 			<OutputSocket name="output" type="inputs.first.type" shape="output_shape" text="Output" description="Output tensor containing all inputs joined along the specified axis. The concatenation axis size equals the sum of all input axis sizes."/>
 		</Parameters>
 
 		<Contracts>
-			<Assert test="inputs.all(t => t.shape.remove(axis) == inputs.first.shape.remove(axis))"
+			<Assert test="inputs.all(t => t.shape.remove(internal_axis) == inputs.first.shape.remove(internal_axis))"
 			        error="All input shapes ({inputs.map(t => t.shape).join(', ')}) must match except along the concatenation axis ({axis}). Adjust the Axis parameter, or reshape the inputs so they match." />
 			<Assert test="inputs.all(t => t.type == inputs.first.type)"
 			        error="All input data types ({inputs.map(t => t.type).join(', ')}) must match. Cast the inputs so they share the same element type." />

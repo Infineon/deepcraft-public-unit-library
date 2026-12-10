@@ -21,16 +21,17 @@
 
 		<Parameters>
 			<InputSocket name="input" description="Input tensor to find maximum values from. Supports float32, int8, int16, int32, and fixed-point types (Q7, Q15, Q31)." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to find maximum values. Axes are enumerated from right to left." />
-			<OutputSocket name="output" shape="input.shape.remove(axis)" type="input.type" description="Output tensor containing maximum values. Has the same shape as input with the selected axis removed."/>
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to find maximum values. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
+			<OutputSocket name="output" shape="input.shape.remove(internal_axis)" type="input.type" description="Output tensor containing maximum values. Has the same shape as input with the selected axis removed."/>
 			<BoolOption name="global_use_cmsis" text="Use CMSIS" default="false" global="true" description="Enable CMSIS-optimized implementations for ARM Cortex processors. Improves performance on embedded systems."/>
-			<Expression name="step" value="input.shape.step(axis)" description="Step size for iterating along the reduction axis." />
-			<Expression name="size" value="input.shape.size(axis)" description="Size of the axis dimension being reduced (number of elements to compare)." />
-			<Expression name="slot" value="input.shape.slot(axis)" description="Number of slots (iterations) in the reduction operation." />
+			<Expression name="step" value="input.shape.step(internal_axis)" description="Step size for iterating along the reduction axis." />
+			<Expression name="size" value="input.shape.size(internal_axis)" description="Size of the axis dimension being reduced (number of elements to compare)." />
+			<Expression name="slot" value="input.shape.slot(internal_axis)" description="Number of slots (iterations) in the reduction operation." />
 		</Parameters>
 
 		<Contracts>
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 		</Contracts>
 
 		<Implementations>

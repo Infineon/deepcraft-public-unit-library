@@ -21,28 +21,28 @@
 
 		<Parameters>
 			<InputSocket name="input" description="Input tensor. Supports float32, int8, int16, int32, uint8, uint16, uint32, Q7, Q15, and Q31 data types. Must have at least 2 dimensions." />
-			<Int32Option name="axis" default="-1" text="Axis" >
+			<Int32Option name="axis" default="0" min="-10" max="9" text="Axis" >
 				<Description>
-					Axis along which the index is selected. Positive numbers are enumerated from right (0) to left. 
-					Negative numbers are enumerated from left to right.
+					Axis along which the index is selected. 0 is the first dimension and -1 the last.
 				</Description>
 			</Int32Option>
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
 			<Int32Option name="index" default="-1" text="Index" description="Index position to extract from the specified axis. Negative indices count from the end (e.g., -1 is the last element).">
 				<Description>
 					Index position to extract from the specified axis. Negative indices count from the end (e.g., -1 is the last element).
 				</Description>
 			</Int32Option>
-			<OutputSocket name="output" shape="input.shape.remove(axis)" type="input.type" description="Output tensor containing the extracted slice. Has the same shape as input with the selected axis removed." />
+			<OutputSocket name="output" shape="input.shape.remove(internal_axis)" type="input.type" description="Output tensor containing the extracted slice. Has the same shape as input with the selected axis removed." />
 
-			<Expression name="d0" value="input.shape.step(axis)" description="Internal parameter: Step size for iterating along the axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Internal parameter: Size of the axis dimension." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Internal parameter: Number of slots in the operation." />
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Internal parameter: Step size for iterating along the axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Internal parameter: Size of the axis dimension." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Internal parameter: Number of slots in the operation." />
 			<Expression name="real_index" value="index % d1" description="Internal parameter: Normalized index accounting for negative indexing." />
 		</Parameters>
 
 		<Contracts>
 			<Assert test="input.shape.count &gt;= 2" error="This unit needs an input with at least 2 dimensions, since it reduces one dimension, but the input has {input.shape.count}D. Add a Reshape unit before this one to add a dimension." />
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 			<Assert test="index &lt; d1" error="Index {index} is out of range for axis {axis} (max is {d1-1}). Update the Index parameter." />
 		</Contracts>
 

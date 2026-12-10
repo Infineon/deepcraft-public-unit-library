@@ -5,6 +5,6 @@ import numpy as np
 #pragma IMAGINET_FRAGMENT_BEGIN "concat"
 
 def concat(arrays, output, axis):
-    np.concatenate(arrays, axis=-1-axis, out=output)
+    np.concatenate(arrays, axis=axis, out=output)
 
 #pragma IMAGINET_FRAGMENT_END

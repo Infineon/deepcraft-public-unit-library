@@ -21,16 +21,17 @@
 
 		<Parameters>
 			<InputSocket name="input" description="Input tensor. Supports float32, int8, int16, int32, uint8, uint16, and uint32 data types." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to find maximum indices. Axes are enumerated from right to left." />
-			<OutputSocket name="output" shape="input.shape.count &gt;= 2 ? input.shape.remove(axis) : System.Shape(1)" type="System.Int16" description="Output tensor containing indices (int16) of maximum values. Has the same shape as input with the selected axis removed."/>
-			<Expression name="d0" value="input.shape.step(axis)" description="Step size for iterating along the reduction axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the axis dimension being reduced." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slots (iterations) in the reduction operation." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to find maximum indices. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
+			<OutputSocket name="output" shape="input.shape.count &gt;= 2 ? input.shape.remove(internal_axis) : System.Shape(1)" type="System.Int16" description="Output tensor containing indices (int16) of maximum values. Has the same shape as input with the selected axis removed."/>
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Step size for iterating along the reduction axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Size of the axis dimension being reduced." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Number of slots (iterations) in the reduction operation." />
 		</Parameters>
 
 		<Contracts>
 			<!--<Assert test="input.shape.count &gt;= 2" error="Argmax requires an input with two or more dimensions since it reduces one dimension." />-->
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 		
 		</Contracts>
 

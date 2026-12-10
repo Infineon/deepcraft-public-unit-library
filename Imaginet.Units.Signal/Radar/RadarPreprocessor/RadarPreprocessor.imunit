@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<Imaginet version="2.0.0.0">
+<Imaginet version="2.1.0.0">
 	<Compound unit="Imaginet.Units.Signal.RadarPreprocessor">
 		<DisplayName>Radar Preprocessor</DisplayName>
 		<DisplayPath>/Templates/Radar</DisplayPath>
@@ -61,11 +61,11 @@
 			</AssertNode>
 			<UnitNode id="window" x="0" y="200" enabled="true" name="Hann Window Along Samples" unit="Imaginet.Units.Signal.Hann">
 				<BooleanArgument param="sym">false</BooleanArgument>
-				<Int32Argument param="axis">1</Int32Argument>
+				<Int32Argument param="axis">-2</Int32Argument>
 			</UnitNode>
 			<UnitNode id="fft" x="400" y="200" enabled="true" name="Range-Doppler FFT" unit="Imaginet.Units.Signal.RealFft2D">
-				<Int32Argument param="axis_a">1</Int32Argument>
-				<Int32Argument param="axis_b">2</Int32Argument>
+				<Int32Argument param="axis_a">-2</Int32Argument>
+				<Int32Argument param="axis_b">-3</Int32Argument>
 			</UnitNode>
 			<UnitNode id="cfar" x="800" y="200" enabled="true" name="Detect Targets" unit="Imaginet.Units.Signal.CFAR2D" />
 			<TensorOutputNode id="output" param="output" x="1200" y="200" enabled="true" name="Output">

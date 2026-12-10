@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<Imaginet version="2.0.0.0">
+<Imaginet version="2.1.0.0">
 	<Compound unit="Imaginet.Units.Signal.SpectralFeatures">
 		<DisplayName>Spectral Features</DisplayName>
 		<DisplayPath>/Templates</DisplayPath>
@@ -113,13 +113,13 @@
 			<UnitNode id="per_channel" x="500" y="200" enabled="true" name="Channels First" unit="Imaginet.Units.Math.Transpose" />
 			<UnitNode id="hann" x="800" y="200" enabled="true" name="Hann Window Along Time" unit="Imaginet.Units.Signal.Hann">
 				<BooleanArgument param="sym">false</BooleanArgument>
-				<Int32Argument param="axis">0</Int32Argument>
+				<Int32Argument param="axis">-1</Int32Argument>
 			</UnitNode>
 			<UnitNode id="fft" x="1100" y="200" enabled="true" name="Spectrum" unit="Imaginet.Units.Signal.RealFft">
-				<Int32Argument param="axis">0</Int32Argument>
+				<Int32Argument param="axis">-1</Int32Argument>
 			</UnitNode>
 			<UnitNode id="magnitude" x="1400" y="200" enabled="true" name="Magnitude" unit="Imaginet.Units.Math.Norm">
-				<Int32Argument param="axis">0</Int32Argument>
+				<Int32Argument param="axis">-1</Int32Argument>
 			</UnitNode>
 			<ConditionalNode id="if_power" x="1700" y="200" enabled="true" name="If Power" />
 			<UnitNode id="square" x="2000" y="100" enabled="true" name="Power" unit="Imaginet.Units.Math.Pow">

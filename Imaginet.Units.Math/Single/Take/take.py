@@ -5,7 +5,7 @@ import numpy as np
 #pragma IMAGINET_FRAGMENT_BEGIN "take"
 
 def take(input, index, axis):
-    return np.take(input, index, axis=-axis-1)
+    return np.take(input, index, axis=axis)
 
 #pragma IMAGINET_FRAGMENT_END
 

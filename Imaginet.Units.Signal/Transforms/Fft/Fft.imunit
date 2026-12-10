@@ -9,7 +9,7 @@
 			<Header>Description</Header>
 			Compute the one-dimensional FFT (Fast Fourier Transform) along a specified axis for complex-valued input.
 			
-			This unit transforms complex data from time/spatial domain to frequency domain using the efficient FFT algorithm. Complex numbers are represented with rightmost dimension (axis 0) storing [real, imaginary] pairs, so this dimension must have size 2. Any transform axis size is supported.
+			This unit transforms complex data from time/spatial domain to frequency domain using the efficient FFT algorithm. Complex numbers are represented with the last dimension (axis -1) storing [real, imaginary] pairs, so this dimension must have size 2. Any transform axis size is supported.
 			
 			Supports float32 data type only.
 
@@ -21,14 +21,15 @@
 		</Description>
 
 		<Parameters>
-			<InputSocket name="input" description="Input complex-valued data with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs. Supports float32 data type only." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to perform FFT, enumerated from right to left. Must be greater than 0 (axis 0 is reserved for complex dimension)." />
+			<InputSocket name="input" description="Input complex-valued data with the last dimension (axis -1) of size 2 storing [real, imaginary] pairs. Supports float32 data type only." />
+			<Int32Option name="axis" default="-2" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to perform FFT. 0 is the first dimension; -1, the last, holds the [real, imaginary] pairs and can't be transformed, so -2 is the last axis you can choose." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
 
 			<OutputSocket name="output" type="input.type" shape="input.shape" description="Complex FFT output in frequency domain. Has the same shape as input." />
 
-			<Expression name="d0" value="input.shape.step(axis)" description="Stride along the transform axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the transform axis." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slices orthogonal to the transform axis." />
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Stride along the transform axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Size of the transform axis." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Number of slices orthogonal to the transform axis." />
 			<Expression name="is_pow2" value="(d1 &amp; d1 - 1)==0" description="True if transform size is power of 2 (Ooura implementation); otherwise pocketfft." />
 
 			<Expression name="temp_a" value="System.Tensor(input.type, 2 * d1)" description="Temporary input/output buffer for FFT computation." />
@@ -47,9 +48,9 @@
 
 		<Contracts>
 			<Assert test="input.type == System.Float32" error="Input tensor must be Float32, but it's {input.type}. Add a Cast unit before this one to convert it." />
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
-			<Assert test="axis &gt; 0" error="The first axis (axis 0) is the complex dimension, so Axis must be greater than 0, but it's {axis}." />
-			<Assert test="input.shape.size(0) == 2" error="The first axis (axis 0) is the complex dimension and must have size 2, but it's {input.shape.size(0)}." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
+			<Assert test="internal_axis &gt; 0" error="Axis {axis} is the last dimension, which holds the [real, imaginary] pairs. Choose another axis, such as -2." />
+			<Assert test="input.shape.size(0) == 2" error="The last dimension holds the [real, imaginary] pairs and must have size 2, but it's {input.shape.size(0)}." />
 		</Contracts>
 
 		<Implementations>

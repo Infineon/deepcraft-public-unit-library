@@ -21,15 +21,16 @@
 
 		<Parameters>
 			<InputSocket name="input" description="Input tensor to compute averages from. Supports float32, int8, int16, and int32 data types." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to compute averages. Axes are enumerated from right to left." />
-			<OutputSocket name="output" type="input.type" shape="input.shape.remove(axis)" description="Output tensor containing average values. Has the same shape as input with the selected axis removed."/>
-			<Expression name="d0" value="input.shape.step(axis)" description="Step size for iterating along the reduction axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the axis dimension being reduced (number of elements to average)." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slots (iterations) in the reduction operation." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to compute averages. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
+			<OutputSocket name="output" type="input.type" shape="input.shape.remove(internal_axis)" description="Output tensor containing average values. Has the same shape as input with the selected axis removed."/>
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Step size for iterating along the reduction axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Size of the axis dimension being reduced (number of elements to average)." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Number of slots (iterations) in the reduction operation." />
 		</Parameters>
 
 		<Contracts>
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 		</Contracts>
 
 		<Implementations>

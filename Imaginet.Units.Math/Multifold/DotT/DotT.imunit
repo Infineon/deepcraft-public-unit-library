@@ -11,7 +11,7 @@
 			
 			This unit performs matrix multiplication with an implicit transpose operation to improve cache locality and memory access efficiency. Instead of computing the standard dot product and then transposing, the operation is structured to access memory more sequentially during computation.
 			
-			The inputs must be 1D or 2D tensors, and their innermost dimensions must match. Currently supports float32 data type with axis parameter fixed at 0.
+			The inputs must be 1D or 2D tensors, and their innermost dimensions must match. Currently supports float32 data type with the axis parameter fixed at the last axis (-1).
 
 			<Header>Usage</Header>
 			Use the Dot Product Transpose unit when you need to perform matrix multiplication with transposed layout, particularly in scenarios where memory access patterns are critical for performance.
@@ -29,13 +29,13 @@
 
 			<BoolOption name="global_use_cmsis" text="Use CMSIS" default="false" global="true" description="Enable CMSIS-optimized implementations for ARM Cortex processors. Improves performance on embedded systems."/>
 
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="The axis along which multiplication and summation occur. Currently only axis 0 is supported." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="The axis along which multiplication and summation occur. Currently only the last axis (-1) is supported." />
 
 			<OutputSocket name="output" type="a.type" shape="a.shape.remove(0).insert(1,b.shape.size(1))" description="Output tensor containing the transposed dot product result. Shape is derived by removing the innermost dimension from the first operand and inserting the outer dimension of the second operand."/>
 		</Parameters>
 
 		<Contracts>
-			<Assert test="axis == 0" error="Axis {axis} isn't supported yet; only axis 0 is implemented for this unit. Set Axis to 0." />
+			<Assert test="axis == -1 || axis == a.shape.count - 1" error="Axis {axis} isn't supported yet; only the last axis (-1) is implemented for this unit. Set Axis to -1." />
 			<Assert test="a.shape.size(0) == b.shape.size(0)" error="The innermost dimension of Input A ({a.shape.size(0)}) must match Input B ({b.shape.size(0)}). Reshape one of the inputs so they match." />
 			<Assert test="a.shape.count == 1 | a.shape.count == 2" error="Input A must be 1D or 2D, but it has {a.shape.count} dimensions. Add a Reshape unit before this one." />
 			<Assert test="b.shape.count == 1 | b.shape.count == 2" error="Input B must be 1D or 2D, but it has {b.shape.count} dimensions. Add a Reshape unit before this one." />

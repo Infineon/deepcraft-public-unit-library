@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<Imaginet version="2.0.0.0">
+<Imaginet version="2.1.0.0">
 	<Compound unit="Imaginet.Units.Signal.SensorFusion">
 		<DisplayName>Sensor Fusion</DisplayName>
 		<DisplayPath>/Signal Processing/Time Domain</DisplayPath>
@@ -63,7 +63,7 @@
 			<UnitNode id="resample_a" x="600" y="200" enabled="true" unit="Imaginet.Units.Signal.Resample" />
 			<UnitNode id="resample_b" x="600" y="500" enabled="true" unit="Imaginet.Units.Signal.Resample" />
 			<UnitNode id="concat" x="900" y="350" enabled="true" unit="Imaginet.Units.Math.Concat">
-				<Int32Argument param="axis">0</Int32Argument>
+				<Int32Argument param="axis">-1</Int32Argument>
 			</UnitNode>
 			<TensorOutputNode id="output" param="output" x="1200" y="350" enabled="true" name="Output">
 				<Description>Flattened values of Input A followed by those of Input B, at the higher of the two input sample rates.</Description>

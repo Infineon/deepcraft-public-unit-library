@@ -27,16 +27,17 @@
 
 		<Parameters>
 			<InputSocket name="input" description="Input real-valued data. Supports float32 data type only." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to perform DCT, enumerated from right to left (0 is the rightmost dimension)." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to perform DCT. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
 			<Int32Option name="output_count" min="0" ui="textbox" text="Output axis size" description="Number of DCT coefficients to keep. If 0, keeps all coefficients (same size as input axis). Otherwise truncates to first N coefficients." />
 
-			<Expression name="output_size" value="output_count &lt;= 0 ? input.shape.size(axis) : output_count" description="Computed output axis size (input size if output_count is 0, otherwise output_count)." />
+			<Expression name="output_size" value="output_count &lt;= 0 ? input.shape.size(internal_axis) : output_count" description="Computed output axis size (input size if output_count is 0, otherwise output_count)." />
 
-			<OutputSocket name="output" type="input.type" shape="input.shape.replace(axis, output_size)" description="DCT coefficients in frequency domain. Has the same shape as input except along the transform axis." />
+			<OutputSocket name="output" type="input.type" shape="input.shape.replace(internal_axis, output_size)" description="DCT coefficients in frequency domain. Has the same shape as input except along the transform axis." />
 
-			<Expression name="d0" value="input.shape.step(axis)" description="Stride along the transform axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the transform axis." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slices orthogonal to the transform axis." />
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Stride along the transform axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Size of the transform axis." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Number of slices orthogonal to the transform axis." />
 
 			<!-- some bit magic to check is d1 is a power of two -->
 			<Expression name="is_pow2" value="(d1 &amp; d1 - 1)==0" description="True if transform size is power of 2 (enables FFT-based implementation)." />
@@ -49,7 +50,7 @@
 		</Parameters>
 
 		<Contracts>
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 			<Assert test="output_count &lt;= d1" error="Output Size ({output_count}) must be less than or equal to the input axis length ({d1}). Reduce Output Size or increase the input size." />
 			<Assert test="input.type == System.Float32" error="Input tensor must be Float32, but it's {input.type}. Add a Cast unit before this one to convert it." />
 		</Contracts>

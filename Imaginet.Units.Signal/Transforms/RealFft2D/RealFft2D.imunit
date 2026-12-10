@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<Imaginet version="2.0.0.0">
+<Imaginet version="2.1.0.0">
 	<Compound unit="Imaginet.Units.Signal.RealFft2D">
 		<DisplayName>2D Real Fast Fourier Transform</DisplayName>
 		<DisplayPath>/Signal Processing/Frequency Domain</DisplayPath>
@@ -7,9 +7,9 @@
 			<Header>Description</Header>
 			Compute the two-dimensional 2D real FFT (Fast Fourier Transform) over two axes of real-valued input.
 
-			This compound unit applies the Real Fast Fourier Transform along First Axis, keeping N/2+1 frequency bins (rounded down) there, and then the Fast Fourier Transform along Second Axis. This gives the same result as numpy.fft.rfft2 with the real transform on First Axis. Output format is complex with a new rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs, so every input axis moves up by one in the output. Any size is supported along either axis.
+			This compound unit applies the Real Fast Fourier Transform along First Axis, keeping N/2+1 frequency bins (rounded down) there, and then the Fast Fourier Transform along Second Axis. This gives the same result as numpy.fft.rfft2 with the real transform on First Axis. Output format is complex with a new last dimension of size 2 storing [real, imaginary] pairs. Any size is supported along either axis.
 
-			The default axes suit a radar frame of [chirps, samples, antennas]: First Axis 1 turns samples into range bins and Second Axis 2 turns chirps into Doppler bins, giving a range-Doppler map per antenna. For a 2D input such as [height, width], set First Axis to 0 and Second Axis to 1.
+			The default axes suit a radar frame of [chirps, samples, antennas]: First Axis -2 turns samples into range bins and Second Axis -3 turns chirps into Doppler bins, giving a range-Doppler map per antenna. For a 2D input such as [height, width], set First Axis to -1 and Second Axis to -2.
 
 			Supports float32 data type only.
 
@@ -21,15 +21,15 @@
 				<Description>Real-valued input with at least 2 dimensions. Supports float32 data type only.</Description>
 			</TensorInputNode>
 			<Int32OptionNode id="node_1" x="0" y="400" enabled="true" name="First Axis" param="axis_a">
-				<Description>Axis transformed with the real FFT, enumerated from right to left. The output keeps N/2+1 frequency bins (rounded down) along this axis. The default, 1, is the samples axis of a [chirps, samples, antennas] radar frame.</Description>
-				<DefaultValue>1</DefaultValue>
-				<MinValue>0</MinValue>
+				<Description>Axis transformed with the real FFT: 0 is the first dimension and -1 the last. The output keeps N/2+1 frequency bins (rounded down) along this axis. The default, -2, is the samples axis of a [chirps, samples, antennas] radar frame.</Description>
+				<DefaultValue>-2</DefaultValue>
+				<MinValue>-10</MinValue>
 				<MaxValue>9</MaxValue>
 			</Int32OptionNode>
 			<Int32OptionNode id="node_2" x="0" y="550" enabled="true" name="Second Axis" param="axis_b">
-				<Description>Axis transformed with the full complex FFT, enumerated from right to left. Must be different from First Axis. The default, 2, is the chirps axis of a [chirps, samples, antennas] radar frame.</Description>
-				<DefaultValue>2</DefaultValue>
-				<MinValue>0</MinValue>
+				<Description>Axis transformed with the full complex FFT: 0 is the first dimension and -1 the last. Must be different from First Axis. The default, -3, is the chirps axis of a [chirps, samples, antennas] radar frame.</Description>
+				<DefaultValue>-3</DefaultValue>
+				<MinValue>-10</MinValue>
 				<MaxValue>9</MaxValue>
 			</Int32OptionNode>
 			<AssertNode id="node_3" x="400" y="-50" enabled="true" name="Validation">
@@ -40,23 +40,22 @@
 				</Inputs>
 				<Tests>
 					<Test assert="Input.type != System.Float32" error="Input tensor must be Float32, but it's {Input.type}. Add a Cast unit before this one to convert it." />
-					<Test assert="AxisA == AxisB" error="First Axis and Second Axis are both {AxisA}. Choose two different axes." />
-					<Test assert="AxisA &lt; 0 || AxisB &lt; 0" error="First Axis and Second Axis must be 0 or greater, but they're {AxisA} and {AxisB}." />
-					<Test assert="AxisA &gt;= Input.shape.count || AxisB &gt;= Input.shape.count" error="First Axis and Second Axis must be less than the number of input dimensions ({Input.shape.count}), but they're {AxisA} and {AxisB}. Update the axes, or give the input more dimensions." />
+					<Test assert="AxisA &lt; -Input.shape.count || AxisA &gt;= Input.shape.count || AxisB &lt; -Input.shape.count || AxisB &gt;= Input.shape.count" error="First Axis and Second Axis must be from -{Input.shape.count} to {Input.shape.count - 1} for this {Input.shape.count}D input, but they're {AxisA} and {AxisB}. Update the axes, or give the input more dimensions." />
+					<Test assert="(AxisA + Input.shape.count) % Input.shape.count == (AxisB + Input.shape.count) % Input.shape.count" error="First Axis ({AxisA}) and Second Axis ({AxisB}) are the same dimension. Choose two different axes." />
 				</Tests>
 			</AssertNode>
 			<ExpressionNode id="node_4" x="400" y="450" enabled="true" name="Second Axis In Complex Output">
-				<Expression type="Integer" output="Output">AxisB + 1</Expression>
+				<Expression type="Integer" output="Output">AxisB &lt; 0 ? AxisB - 1 : AxisB</Expression>
 				<Input param="AxisB" type="Integer" />
 			</ExpressionNode>
 			<UnitNode id="node_5" x="400" y="200" enabled="true" name="Real FFT Along First Axis" unit="Imaginet.Units.Signal.RealFft">
-				<Int32Argument param="axis">0</Int32Argument>
+				<Int32Argument param="axis">-1</Int32Argument>
 			</UnitNode>
 			<UnitNode id="node_6" x="800" y="200" enabled="true" name="FFT Along Second Axis" unit="Imaginet.Units.Signal.Fft">
-				<Int32Argument param="axis">2</Int32Argument>
+				<Int32Argument param="axis">-3</Int32Argument>
 			</UnitNode>
 			<TensorOutputNode id="node_7" param="output" x="1200" y="200" enabled="true" name="Output">
-				<Description>Complex 2D spectrum: the input shape with First Axis reduced to N/2+1 bins (rounded down) and a new rightmost dimension of size 2 storing [real, imaginary] pairs.</Description>
+				<Description>Complex 2D spectrum: the input shape with First Axis reduced to N/2+1 bins (rounded down) and a new last dimension of size 2 storing [real, imaginary] pairs.</Description>
 			</TensorOutputNode>
 		</Nodes>
 		<Connections>

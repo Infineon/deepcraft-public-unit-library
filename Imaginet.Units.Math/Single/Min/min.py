@@ -5,6 +5,6 @@ import numpy as np
 #pragma IMAGINET_FRAGMENT_BEGIN "min"
 
 def min_py(input, axis, output):
-    np.min(input, axis=-1-axis, out=output)
+    np.min(input, axis=axis, out=output)
 
 #pragma IMAGINET_FRAGMENT_END

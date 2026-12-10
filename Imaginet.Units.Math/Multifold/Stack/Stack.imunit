@@ -26,7 +26,8 @@
 			<InputSocket name="i2" text="Input 2" description="Input (optional)" optional="true" />
 			<InputSocket name="i3" text="Input 3" description="Input (optional)" optional="true" />
 					
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="The axis in the result array along which the input arrays are stacked." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="The axis in the result array along which the input arrays are stacked. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="i0.shape.insert(0, 1).axis(axis)" description="Axis of the result as Studio stores it: 0 is the innermost dimension." />
 
 			<Expression name="count_inputs" >
 				(i0 == null ? 0 : 1) +
@@ -35,11 +36,11 @@
 				(i3 == null ? 0 : 1)
 			</Expression>
 		
-			<Expression name="output_shape" value="i0.shape.insert(axis, count_inputs)" />
+			<Expression name="output_shape" value="i0.shape.insert(internal_axis, count_inputs)" />
 			
-			<Expression name="step" value="output_shape.step(axis)" />
-			<Expression name="size" value="output_shape.size(axis)" />
-			<Expression name="slot" value="output_shape.slot(axis)" />
+			<Expression name="step" value="output_shape.step(internal_axis)" />
+			<Expression name="size" value="output_shape.size(internal_axis)" />
+			<Expression name="slot" value="output_shape.slot(internal_axis)" />
 			
 			<OutputSocket name="output" type="i0.type" shape="output_shape" text="Output" description="The stacked array has one more dimension than the input arrays."/>
 		</Parameters>

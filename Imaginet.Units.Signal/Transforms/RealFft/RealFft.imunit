@@ -9,7 +9,7 @@
 			<Header>Description</Header>
 			Compute the one-dimensional real FFT (Fast Fourier Transform) along a specified axis for real-valued input.
 			
-			This unit transforms real data from time/spatial domain to complex frequency domain using the efficient FFT algorithm. Since input is real-valued, output exploits Hermitian symmetry by storing only the first N/2+1 frequency bins (rounded down). Output format is complex with rightmost dimension (axis 0) of size 2 storing [real, imaginary] pairs. Float32 input accepts any transform axis size; Q31 and Q15 input needs a power of two.
+			This unit transforms real data from time/spatial domain to complex frequency domain using the efficient FFT algorithm. Since input is real-valued, output exploits Hermitian symmetry by storing only the first N/2+1 frequency bins (rounded down). Output format is complex with a new last dimension (axis -1) of size 2 storing [real, imaginary] pairs. Float32 input accepts any transform axis size; Q31 and Q15 input needs a power of two.
 			
 			Supports float32, Q31, and Q15 data types. CMSIS-optimized implementations are used for power-of-two sizes 32-4096.
 
@@ -24,21 +24,22 @@
 	
 		<Parameters>
 			<InputSocket name="input" description="Input real-valued data. Supports float32, Q31, and Q15 data types." />
-			<Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" description="Axis along which to perform FFT, enumerated from right to left. Q31 and Q15 input needs a power-of-two size along this axis." />
+			<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to perform FFT. Q31 and Q15 input needs a power-of-two size along this axis. 0 is the first dimension and -1 the last." />
+			<Expression name="internal_axis" value="input.shape.axis(axis)" description="Axis as Studio stores it: 0 is the innermost dimension." />
 
-			<Expression name="n" value="Math.floor(input.shape.size(axis) / 2.0) + 1" description="Number of output frequency bins (N/2+1) exploiting Hermitian symmetry of real FFT." />
+			<Expression name="n" value="Math.floor(input.shape.size(internal_axis) / 2.0) + 1" description="Number of output frequency bins (N/2+1) exploiting Hermitian symmetry of real FFT." />
 			
 			<BoolOption name="global_use_cmsis" text="Use CMSIS" default="false" global="true" description="Enable CMSIS-optimized implementations for ARM Cortex processors. Supports FFT sizes 32-4096."/>
 			
-			<Expression name="d0" value="input.shape.step(axis)" description="Stride along the transform axis." />
-			<Expression name="d1" value="input.shape.size(axis)" description="Size of the transform axis." />
-			<Expression name="d2" value="input.shape.slot(axis)" description="Number of slices orthogonal to the transform axis." />
+			<Expression name="d0" value="input.shape.step(internal_axis)" description="Stride along the transform axis." />
+			<Expression name="d1" value="input.shape.size(internal_axis)" description="Size of the transform axis." />
+			<Expression name="d2" value="input.shape.slot(internal_axis)" description="Number of slices orthogonal to the transform axis." />
 
 			<Expression name="is_pow2" value="(d1 &amp; d1 - 1)==0" description="True if transform size is power of 2." />
 			<Expression name="use_ooura" value="is_pow2 &amp;&amp; d1 &gt;= 2" description="True if the Ooura implementation handles this size (when CMSIS does not); otherwise pocketfft." />
 			<Expression name="cmsis_fits" value="global_use_cmsis &amp;&amp; is_pow2 &amp;&amp; d1 &gt;= 32 &amp;&amp; d1 &lt;= 4096" description="True if CMSIS has an implementation for this size." />
 
-			<OutputSocket name="output" type="input.type" shape="input.shape.replace(axis, n).insert(0,2)" shift="input.shift + d1.log(2).floor" description="Complex FFT output with rightmost dimension of size 2 storing [real, imaginary] pairs. Contains N/2+1 frequency bins (rounded down)." />
+			<OutputSocket name="output" type="input.type" shape="input.shape.replace(internal_axis, n).insert(0,2)" shift="input.shift + d1.log(2).floor" description="Complex FFT output with a new last dimension of size 2 storing [real, imaginary] pairs. Contains N/2+1 frequency bins (rounded down)." />
 			
 			<Handle name="cmsis" size="48" description="Internal CMSIS instance handle for FFT state."/>
 
@@ -59,7 +60,7 @@
 
 		<Contracts>
 			<Assert test="input.type == System.Float32 || input.type == System.Q31 || input.type == System.Q15" error="Input tensor must be Float32, Q31, or Q15, but it's {input.type}. Add a Cast unit before this one to convert it." />
-			<Assert test="axis &lt; input.shape.count" error="Axis must be less than the number of input dimensions ({input.shape.count}), but it's {axis}. Update the Axis parameter." />
+			<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 			<Assert test="input.type == System.Float32 || is_pow2" error="Q31 and Q15 input needs a power-of-two size along the selected axis, but it's {d1}. Adjust the window size upstream, or add a Cast unit before this one to convert to Float32, which accepts any size." />
 			<Assert test="input.type == System.Float32 || !global_use_cmsis || d1 &gt;= 32" error="CMSIS needs an axis size of at least 32 for Q31 and Q15 input, but it's {d1}. Increase the input size, or add a Cast unit before this one to convert to Float32." />
 		</Contracts>

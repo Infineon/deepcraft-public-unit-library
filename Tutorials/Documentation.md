@@ -391,8 +391,8 @@ Contracts validate parameter values and tensor properties at graph-evaluation ti
             error="Input ({input.type}) must be Float32 or Int8" />
     <Assert test="threshold >= 0 &amp;&amp; threshold &lt;= 1"
             error="Threshold must be in [0, 1]" />
-    <Assert test="axis &lt; input.shape.count"
-            error="Axis must be less than number of dimensions." />
+    <Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count"
+            error="Axis {axis} is outside this {input.shape.count}D input." />
 </Contracts>
 ```
 
@@ -1049,7 +1049,23 @@ Used to pre-compute quantized constants at compile time. Example from Clip:
 
 ### 10.7 Shape Properties & Methods
 
-**Axis ordering:** Axis 0 is always the **innermost (rightmost)** dimension. Shape `[3,5,7]` in the UI is stored internally as `[7, 5, 3]` — axis 0 = 7, axis 1 = 5, axis 2 = 3. Negative indices count from the left: `-1` = leftmost (outermost).
+**Axis ordering:** The shape functions below take Studio's internal index, where axis 0 is always the **innermost (rightmost)** dimension. Shape `[3,5,7]` in the UI is stored internally as `[7, 5, 3]` — axis 0 = 7, axis 1 = 5, axis 2 = 3. Negative indices count from the left: `-1` = leftmost (outermost).
+
+**Axis options use the NumPy convention.** Users enter axes as NumPy, Keras and PyTorch do: `0` is the first dimension of the shape as displayed, `-1` the last. Convert an axis option once with `shape.axis(...)` and use the result with the internal functions:
+
+```xml
+<Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" description="Axis along which to compute sums. 0 is the first dimension and -1 the last." />
+<Expression name="internal_axis" value="input.shape.axis(axis)" />
+<Expression name="d0" value="input.shape.step(internal_axis)" />
+```
+
+Declare `internal_axis` right after the option: the Natrix engine evaluates parameters in document order. Python implementations receive the option's value unchanged and pass it straight to NumPy. Range-check the option with a contract, because `shape.axis` returns `count` for an axis outside `-count..count-1` so that the contract, not an exception, reports it:
+
+```xml
+<Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count" error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
+```
+
+Compound units saved before format version `2.1.0.0` held built-in units' axis arguments in the internal convention; Studio converts them on load. A compound unit written by hand must declare `<Imaginet version="2.1.0.0">`, or Studio treats its axis arguments as old ones.
 
 **Core decomposition — step / size / slot:** Most axis-oriented operations decompose a shape into three integers that drive flat-array iteration in C. For any axis, the relationship `step × size × slot == flat` always holds.
 
@@ -1069,6 +1085,7 @@ axis  size  step          slot          step × size × slot
 | Expression | Returns | Description |
 |---|---|---|
 | `shape.count` | int | Number of dimensions (rank) |
+| `shape.axis(axis)` | int | Internal index of a NumPy-convention axis option (`0` = first dimension, `-1` = last); `count` when out of range |
 | `shape.flat` | int | Total element count (product of all dims) |
 | `shape.size(axis)` | int | Size of dimension at `axis`. Negative indices count from left: `-1` = leftmost. |
 | `shape.step(axis)` | int | Stride at `axis` — product of all dimensions below it |
@@ -1330,7 +1347,7 @@ When a unit changes the scale (e.g. a norm operation that divides by the square 
 ```xml
 <Expression name="output_shift"
             value="(d1.sqrt).log2.ceil + shift" />
-<OutputSocket name="output" type="input.type" shape="input.shape.remove(axis)"
+<OutputSocket name="output" type="input.type" shape="input.shape.remove(internal_axis)"
               shift="input.shift + output_shift" />
 ```
 
@@ -1770,19 +1787,20 @@ A reduction collapses one axis. The user picks which axis to reduce; the `.imuni
 ```xml
 <Parameters>
   <InputSocket name="input" />
-  <Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" />
-  <OutputSocket name="output" shape="input.shape.remove(axis)" type="input.type" />
+  <Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" />
+  <Expression name="internal_axis" value="input.shape.axis(axis)" />
+  <OutputSocket name="output" shape="input.shape.remove(internal_axis)" type="input.type" />
 
-  <Expression name="d0" value="input.shape.step(axis)" />
-  <Expression name="d1" value="input.shape.size(axis)" />
-  <Expression name="d2" value="input.shape.slot(axis)" />
+  <Expression name="d0" value="input.shape.step(internal_axis)" />
+  <Expression name="d1" value="input.shape.size(internal_axis)" />
+  <Expression name="d2" value="input.shape.slot(internal_axis)" />
 </Parameters>
 
 <Contracts>
   <Assert test="input.shape.count &gt;= 2"
           error="Sum requires input ({input.shape}) with two or more dimensions." />
-  <Assert test="axis &lt; input.shape.count"
-          error="Axis ({axis}) must be one of input dimensions (0...{input.shape.count-1})." />
+  <Assert test="axis &gt;= -input.shape.count &amp;&amp; axis &lt; input.shape.count"
+          error="Axis {axis} is outside this {input.shape.count}D input. Use an axis from -{input.shape.count} to {input.shape.count - 1}: 0 is the first dimension and -1 the last." />
 </Contracts>
 
 <Implementations>
@@ -1921,14 +1939,15 @@ Some units change the shape without reducing or broadcasting. Concat joins tenso
 <Parameters>
   <InputSocket name="i0" />
   <InputSocket name="i1" optional="true" />
-  <Int32Option name="axis" min="0" max="9" ui="textbox" text="Axis" />
+  <Int32Option name="axis" default="-1" min="-10" max="9" ui="textbox" text="Axis" />
+  <Expression name="internal_axis" value="i0.shape.axis(axis)" />
 
-  <Expression name="size0" value="i0.shape.size(axis)" />
-  <Expression name="size1" value="i1 == null ? 0 : i1.shape.size(axis)" />
-  <Expression name="output_shape" value="i0.shape.replace(axis, size0 + size1)" />
+  <Expression name="size0" value="i0.shape.size(internal_axis)" />
+  <Expression name="size1" value="i1 == null ? 0 : i1.shape.size(internal_axis)" />
+  <Expression name="output_shape" value="i0.shape.replace(internal_axis, size0 + size1)" />
 
-  <Expression name="step"  value="output_shape.step(axis)" />
-  <Expression name="slot"  value="output_shape.slot(axis)" />
+  <Expression name="step"  value="output_shape.step(internal_axis)" />
+  <Expression name="slot"  value="output_shape.slot(internal_axis)" />
   <Expression name="bytes0" value="size0 * step * i0.type.size" />
   <Expression name="bytes1" value="size1 * step * i0.type.size" />
 
@@ -1936,7 +1955,7 @@ Some units change the shape without reducing or broadcasting. Concat joins tenso
 </Parameters>
 
 <Contracts>
-  <Assert test="i0.shape.remove(axis) == i1.shape.remove(axis)"
+  <Assert test="i0.shape.remove(internal_axis) == i1.shape.remove(internal_axis)"
           error="All tensors must have the same shape except at given axis" />
 </Contracts>
 ```

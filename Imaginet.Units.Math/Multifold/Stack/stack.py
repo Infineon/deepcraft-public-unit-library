@@ -5,6 +5,6 @@ import numpy as np
 #pragma IMAGINET_FRAGMENT_BEGIN "stack"
 
 def stack(arrays, output):
-    np.stack(arrays, axis=-1-axis, out=output)
+    np.stack(arrays, axis=axis, out=output)
 
 #pragma IMAGINET_FRAGMENT_END
