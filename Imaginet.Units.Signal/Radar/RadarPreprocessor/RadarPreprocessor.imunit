@@ -2,7 +2,7 @@
 <Imaginet version="2.0.0.0">
 	<Compound unit="Imaginet.Units.Signal.RadarPreprocessor">
 		<DisplayName>Radar Preprocessor</DisplayName>
-		<DisplayPath>/Templates/Radar</DisplayPath>
+		<DisplayPath>/Templates</DisplayPath>
 		<Description>
 			<Header>Description</Header>
 			Turn raw radar frames into a list of moving targets, each with its range, speed and direction. A starting point for radar projects: place it after the radar and connect its output to a model or a further processing chain.
