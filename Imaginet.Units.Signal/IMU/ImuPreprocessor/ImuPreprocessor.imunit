@@ -2,7 +2,7 @@
 <Imaginet version="2.0.0.0">
 	<Compound unit="Imaginet.Units.Signal.ImuPreprocessor">
 		<DisplayName>IMU Preprocessor</DisplayName>
-		<DisplayPath>/Templates/IMU</DisplayPath>
+		<DisplayPath>/Templates</DisplayPath>
 		<Description>
 			<Header>Description</Header>
 			Turn a stream of accelerometer and gyroscope samples into overlapping windows of motion, ready for a model. A starting point for motion projects: place it after the IMU and connect its output to a model.

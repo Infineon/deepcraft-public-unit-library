@@ -2,7 +2,7 @@
 <Imaginet version="2.0.0.0">
 	<Compound unit="Imaginet.Units.Signal.AudioPreprocessor">
 		<DisplayName>Audio Preprocessor</DisplayName>
-		<DisplayPath>/Templates/Audio</DisplayPath>
+		<DisplayPath>/Templates</DisplayPath>
 		<Description>
 			<Header>Description</Header>
 			Turn a stream of mono audio into overlapping windows of log-mel frames, ready for a model. A starting point for audio projects such as keyword spotting or sound event detection: place it after the microphone and connect its output to a model.

@@ -9,7 +9,7 @@ Units used for analyzing the frequency spectrum of audio signals:
 - MelFilterbank: Applies a Mel-scale filterbank to the spectrum
 - PowToDb: Converts the power spectrum to a decibel scale
 - MelSpectrogram: Generates a Mel spectrogram, representing the spectral content of a signal on the Mel scale
-- AudioPreprocessor: Template that turns mono audio into windows of log-mel frames for a model (MelSpectrogram, ContextualWindow); listed under Templates/Audio
+- AudioPreprocessor: Template that turns mono audio into windows of log-mel frames for a model (MelSpectrogram, ContextualWindow); listed under Templates
 
 ### WindowFunctions
 Units that modulate the input signal in the time domain before transforming it into the frequency domain:
@@ -77,11 +77,11 @@ The 'Temporal' directory contains units that analyze the time-domain representat
 The 'Radar' directory contains radar-specific signal processing units:
 - CFAR1D: Detects targets along range with Constant False Alarm Rate detection, and estimates their azimuth and elevation
 - CFAR2D: Detects targets in a range-Doppler map with Constant False Alarm Rate detection, and estimates their azimuth and elevation
-- RadarPreprocessor: Template that turns raw radar frames into targets with range, Doppler, azimuth and elevation (Hann window, 2D Real FFT, CFAR2D); listed under Templates/Radar
+- RadarPreprocessor: Template that turns raw radar frames into targets with range, Doppler, azimuth and elevation (Hann window, 2D Real FFT, CFAR2D); listed under Templates
 
 ## IMU
 The 'IMU' directory contains Inertial Measurement Unit (IMU) and motion-related processing units:
 - RotateIMU: Rotates IMU sensor data
-- ImuPreprocessor: Template that turns accelerometer and gyroscope samples into windows for a model (RotateIMU, LowPassFilter, SlidingWindow); listed under Templates/IMU
+- ImuPreprocessor: Template that turns accelerometer and gyroscope samples into windows for a model (RotateIMU, LowPassFilter, SlidingWindow); listed under Templates
 - Rotate3DVector: Rotates 3D vectors in space
 - SOH: State of Health monitoring for IMU sensors
