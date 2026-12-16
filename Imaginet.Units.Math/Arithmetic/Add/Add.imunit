@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Imaginet>
+	<Unit name="Imaginet.Units.Math.Add">
+		<DisplayName>Add</DisplayName>
+		<DisplayPath>/Math/Arithmetic</DisplayPath>
+
+		<Description>
+			<Header>Description</Header>
+			Add a second tensor to a tensor element-wise, or add a constant when the second input is not connected.
+
+			With B connected, corresponding elements of A and B are added. When the shapes differ, B is broadcast to the shape of A, so a scalar tensor can be added to a matrix, a vector to each row, or tensors with compatible but non-identical dimensions combined. Supports float32, int8, int16, and int32.
+
+			With B not connected, the Constant is added to every element of A. The Constant can be negative. Supports float32, int8, int16, int32, and the fixed-point formats Q7, Q15, and Q31 with the CMSIS implementations, for which the Constant is quantized to the input format.
+
+			The output has the shape and data type of A. When A is a single value and B is larger, A is added to every element of B and the output has the shape of B.
+
+			<Header>Usage</Header>
+			Use Add to merge the outputs of parallel paths, add bias terms, or apply a uniform offset to all values.
+
+			<Header>Python implementation</Header>
+			<Inline fragment="add.py:add" language="Python" />
+		</Description>
+
+		<Parameters>
+			<InputSocket name="a" text="A" description="First operand. Determines the output shape and data type." />
+			<InputSocket name="b" text="B" optional="true" description="Second operand, broadcast to the shape of A. When not connected, the Constant is added instead." />
+			<DoubleOption name="constant" text="Constant" default="0" description="The value added to every element of A when B is not connected. Can be negative." />
+
+			<BoolOption name="global_use_cmsis" text="Use CMSIS" default="false" global="true" description="Enable CMSIS-optimized implementations for ARM Cortex processors. Improves performance on embedded systems."/>
+			<Int32Option name="shift" text="Shift" default="0" description="Bit shift applied to the output when adding a constant to a fixed-point input. Used to adjust the scale of the result."/>
+
+			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
+			<OutputSocket
+				name="output"
+				type="a.type"
+				shape="scalar_a ? b.shape : a.shape"
+				text="Output"
+				description="Element-wise sum. Has the shape of A, or of B when A is a single value, and the data type of A."
+				shift="b == null ? a.shift + shift : 0" />
+
+			<Expression name="count" value="a.shape.flat" description="Total number of elements in A." />
+			<Expression name="constant_quantized" value="constant.quantize(a.type, a.shift + shift)" conditional="b == null" description="The Constant quantized to the type and shift of A, for fixed-point inputs." />
+			<Expression name="constant_round" value="constant.round()" conditional="b == null" description="The Constant rounded to the nearest integer, for integer inputs." />
+
+			<Expression name="bcast" value="scalar_a ? b.shape.broadcast(a.shape) : a.shape.broadcast(b.shape)" conditional="b != null" description="Broadcasting configuration computed from the two input shapes." />
+			<Expression name="left" value="bcast.left" conditional="b != null" description="Number of elements in left non-broadcast dimensions." />
+			<Expression name="group1" value="bcast.group1" conditional="b != null" description="Number of elements in left broadcast group." />
+			<Expression name="middle" value="bcast.middle" conditional="b != null" description="Number of elements in middle non-broadcast dimensions." />
+			<Expression name="group2" value="bcast.group2" conditional="b != null" description="Number of elements in right broadcast group." />
+			<Expression name="right" value="bcast.right" conditional="b != null" description="Number of elements in right non-broadcast dimensions." />
+		</Parameters>
+
+		<Implementations>
+			<!-- Tensor B -->
+			<Implementation language="C" fragment="add.h:add_f32" call="add_f32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_f32" call="add_f32(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_i8" call="add_i8(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_i8" call="add_i8(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_i16" call="add_i16(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int16" />
+				<Conditional value="b.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_i16" call="add_i16(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int16" />
+				<Conditional value="b.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_i32" call="add_i32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int32" />
+				<Conditional value="b.type == System.Int32" />
+			</Implementation>
+			<Implementation language="C" fragment="add.h:add_i32" call="add_i32(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int32" />
+				<Conditional value="b.type == System.Int32" />
+			</Implementation>
+			<Implementation language="Python" fragment="add.py:add" call="add(a, b, output)">
+				<Conditional value="b != null" />
+			</Implementation>
+
+			<!-- Constant -->
+			<Implementation language="C" fragment="addi.h:addi_f32" call="addi_f32(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="!global_use_cmsis" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="addi.h:addi_i8" call="addi_i8(a, count, constant_round, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="addi.h:addi_i16" call="addi_i16(a, count, constant_round, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="addi.h:addi_i32" call="addi_i32(a, count, constant_round, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int32" />
+			</Implementation>
+
+			<Implementation language="C" fragment="addi_cmsis.h:addi_cmsis_f32" call="addi_cmsis_f32(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="addi_cmsis.h:addi_cmsis_q31" call="addi_cmsis_q31(a, count, constant_quantized, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="shift == 0" />
+				<Conditional value="a.type == System.Q31" />
+			</Implementation>
+			<Implementation language="C" fragment="addi_cmsis.h:addi_cmsis_q15" call="addi_cmsis_q15(a, count, constant_quantized, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="shift == 0" />
+				<Conditional value="a.type == System.Q15" />
+			</Implementation>
+			<Implementation language="C" fragment="addi_cmsis.h:addi_cmsis_q7" call="addi_cmsis_q7(a, count, constant_quantized, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="shift == 0" />
+				<Conditional value="a.type == System.Q7" />
+			</Implementation>
+			<Implementation language="C" fragment="addi_cmsis.h:addi_shift_cmsis_q31" call="addi_shift_cmsis_q31(a, count, constant_quantized, shift, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="shift != 0" />
+				<Conditional value="a.type == System.Q31" />
+			</Implementation>
+			<Implementation language="C" fragment="addi_cmsis.h:addi_shift_cmsis_q15" call="addi_shift_cmsis_q15(a, count, constant_quantized, shift, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="shift != 0" />
+				<Conditional value="a.type == System.Q15" />
+			</Implementation>
+			<Implementation language="C" fragment="addi_cmsis.h:addi_shift_cmsis_q7" call="addi_shift_cmsis_q7(a, count, constant_quantized, shift, output)">
+				<Conditional value="b == null" />
+				<Conditional value="global_use_cmsis" />
+				<Conditional value="shift != 0" />
+				<Conditional value="a.type == System.Q7" />
+			</Implementation>
+			<Implementation language="Python" fragment="addi.py:addi" call="addi(a, constant, output)">
+				<Conditional value="b == null" />
+			</Implementation>
+		</Implementations>
+	</Unit>
+</Imaginet>

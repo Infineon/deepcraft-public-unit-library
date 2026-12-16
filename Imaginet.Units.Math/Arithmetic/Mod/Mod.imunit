@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Imaginet>
+	<Unit name="Imaginet.Units.Math.Mod">
+		<DisplayName>Modulo</DisplayName>
+		<DisplayPath>/Math/Arithmetic</DisplayPath>
+
+		<Description>
+			<Header>Description</Header>
+			Compute the remainder of dividing every element by a constant, computing fmod(a, constant) for each element.
+
+			The result has the same sign as the element of A. The tensor shape and data type are preserved.
+
+			Supports float32, int8, and uint8.
+
+			<Header>Usage</Header>
+			Use Modulo to wrap values into a range, such as wrapping a phase or angle, or to find a position within a repeating period.
+		</Description>
+
+		<Parameters>
+			<InputSocket name="a" text="A" description="Dividend. Supports float32, int8, and uint8." />
+			<DoubleOption name="constant" text="Divisor" default="1" description="The divisor. Must not be 0." />
+			<OutputSocket name="output" type="a.type" shape="a.shape" text="Output" description="Element-wise remainder. Has the same shape and data type as A." />
+
+			<Expression name="count" value="a.shape.flat" description="Total number of elements in A." />
+		</Parameters>
+
+		<Contracts>
+			<Assert
+				test="a.type == System.Float32 || a.type == System.Int8 || a.type == System.UInt8"
+				error="Input tensor must be Float32, Int8, or UInt8, but it's {a.type}. Add a Cast unit before this one to convert it." />
+			<Assert
+				test="constant != 0"
+				error="Divisor is set to 0, which makes the remainder undefined. Set Divisor to any nonzero number." />
+		</Contracts>
+
+		<Implementations>
+			<Implementation language="C" fragment="mod.h:mod_f32" call="mod_f32(a, count, constant, output)">
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="mod.h:mod_i8" call="mod_i8(a, count, constant, output)">
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="mod.h:mod_u8" call="mod_u8(a, count, constant, output)">
+				<Conditional value="a.type == System.UInt8" />
+			</Implementation>
+		</Implementations>
+
+	</Unit>
+
+</Imaginet>

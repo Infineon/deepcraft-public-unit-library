@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Imaginet>
+	<Unit name="Imaginet.Units.Math.Mul">
+		<DisplayName>Multiply</DisplayName>
+		<DisplayPath>/Math/Arithmetic</DisplayPath>
+
+		<Description>
+			<Header>Description</Header>
+			Multiply a tensor element-wise by a second tensor, or by a constant when the second input is not connected.
+
+			With B connected, corresponding elements of A and B are multiplied. When the shapes differ, B is broadcast to the shape of A, so a matrix can be multiplied by a scalar tensor, each row by a vector, or tensors with compatible but non-identical dimensions combined. Supports float32, int8, int16, and int32.
+
+			With B not connected, every element of A is multiplied by the Constant. Supports float32, int8, and uint8.
+
+			The output has the shape and data type of A. When A is a single value and B is larger, A multiplies every element of B and the output has the shape of B.
+
+			<Header>Usage</Header>
+			Use Multiply to weight or mask one tensor by another, or to amplify or attenuate a signal by a fixed factor.
+
+			<Header>Python implementation</Header>
+			<Inline fragment="mul.py:mul" language="Python" />
+		</Description>
+
+		<Parameters>
+			<InputSocket name="a" text="A" description="First operand. Determines the output shape and data type." />
+			<InputSocket name="b" text="B" optional="true" description="Second operand, broadcast to the shape of A. When not connected, A is multiplied by the Constant." />
+			<DoubleOption name="constant" text="Constant" default="1" description="The factor every element of A is multiplied by when B is not connected." />
+			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
+			<OutputSocket name="output" type="a.type" shape="scalar_a ? b.shape : a.shape" text="Output" description="Element-wise product. Has the shape of A, or of B when A is a single value, and the data type of A."/>
+
+			<Expression name="count" value="a.shape.flat" description="Total number of elements in A." />
+
+			<Expression name="bcast" value="scalar_a ? b.shape.broadcast(a.shape) : a.shape.broadcast(b.shape)" conditional="b != null" description="Broadcasting configuration computed from the two input shapes." />
+			<Expression name="left" value="bcast.left" conditional="b != null" description="Number of elements in left non-broadcast dimensions." />
+			<Expression name="group1" value="bcast.group1" conditional="b != null" description="Number of elements in left broadcast group." />
+			<Expression name="middle" value="bcast.middle" conditional="b != null" description="Number of elements in middle non-broadcast dimensions." />
+			<Expression name="group2" value="bcast.group2" conditional="b != null" description="Number of elements in right broadcast group." />
+			<Expression name="right" value="bcast.right" conditional="b != null" description="Number of elements in right non-broadcast dimensions." />
+		</Parameters>
+
+		<Contracts>
+			<Assert
+				test="b != null || a.type == System.Float32 || a.type == System.Int8 || a.type == System.UInt8"
+				error="Multiplying by a constant needs a Float32, Int8, or UInt8 input, but A is {a.type}. Add a Cast unit before this one to convert it." />
+		</Contracts>
+
+		<Implementations>
+			<!-- Tensor B -->
+			<Implementation language="C" fragment="mul.h:mul_f32" call="mul_f32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_f32" call="mul_f32(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_i8" call="mul_i8(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_i8" call="mul_i8(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_i16" call="mul_i16(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int16" />
+				<Conditional value="b.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_i16" call="mul_i16(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int16" />
+				<Conditional value="b.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_i32" call="mul_i32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int32" />
+				<Conditional value="b.type == System.Int32" />
+			</Implementation>
+			<Implementation language="C" fragment="mul.h:mul_i32" call="mul_i32(b, a, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int32" />
+				<Conditional value="b.type == System.Int32" />
+			</Implementation>
+			<Implementation language="Python" fragment="mul.py:mul" call="mul(a, b, output)">
+				<Conditional value="b != null" />
+			</Implementation>
+
+			<!-- Constant -->
+			<Implementation language="C" fragment="scale.h:scale_f32" call="scale_f32(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="scale.h:scale_i8" call="scale_i8(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="scale.h:scale_u8" call="scale_u8(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.UInt8" />
+			</Implementation>
+			<Implementation language="Python" fragment="scale.py:scale" call="scale(a, constant, output)">
+				<Conditional value="b == null" />
+			</Implementation>
+		</Implementations>
+
+	</Unit>
+
+</Imaginet>

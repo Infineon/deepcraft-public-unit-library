@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Imaginet>
+
+	<Unit name="Imaginet.Units.Math.Pow">
+		<DisplayName>Power</DisplayName>
+		<DisplayPath>/Math/Arithmetic</DisplayPath>
+
+		<Description>
+			<Header>Description</Header>
+			Raise every element to a power, computing a^exponent for each element. The exponent is the Constant, or the single value of B when B is connected.
+
+			With B not connected, the exponent is the Constant, which must be positive. Common values are 2 (square), 0.5 (square root), and 3 (cube). Supports float32, int8, int16, and int32; for integer types the result is computed in float and saturated back to the type's range.
+
+			With B connected, the exponent is computed at runtime: B must hold exactly one value (shape [1]), which is applied to every element of A. Supports float32.
+
+			The output has the shape and data type of A.
+
+			<Header>Usage</Header>
+			Use Power to square values for energy calculations, take roots, or apply polynomial transformations to features.
+
+			<Image file="images/pow.png" width="340" />
+
+			<Header>Python implementation</Header>
+			<Inline fragment="pow.py:pow" language="Python" />
+		</Description>
+
+		<Parameters>
+			<InputSocket name="a" text="A" description="Base. Determines the output shape and data type." />
+			<InputSocket name="b" text="B" optional="true" description="Exponent tensor with exactly one value (shape [1]). When not connected, the Constant is the exponent." />
+			<DoubleOption name="constant" default="10" ui="textbox" text="Exponent" description="The power every element of A is raised to when B is not connected. Must be a positive number." />
+			<OutputSocket name="output" type="a.type" shape="a.shape" text="Output" description="Element-wise power. Has the same shape and data type as A."/>
+			<Expression name="count" value="a.shape.flat" description="Total number of elements in A."/>
+		</Parameters>
+
+		<Contracts>
+			<Assert
+				test="b != null || constant &gt; 0"
+				error="Exponent must be a positive number, but it's {constant}. Enter a value greater than 0." />
+			<Assert
+				test="b != null || a.type == System.Float32 || a.type == System.Int8 || a.type == System.Int16 || a.type == System.Int32"
+				error="Input tensor must be Float32, Int8, Int16, or Int32, but it's {a.type}. Add a Cast unit before this one to convert it." />
+			<Assert
+				test="b == null || b.shape.flat == 1"
+				error="Exponent input B must contain exactly one value (shape [1]), but it's shape {b.shape}. Connect a single-value tensor instead." />
+		</Contracts>
+
+		<Implementations>
+			<!-- Tensor B -->
+			<Implementation language="C" fragment="dynamicpower.h:dynamic_power_f32" call="dynamic_power_f32(a, b, output, count)">
+				<Conditional value="b != null" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="Python" fragment="pow.py:pow" call="pow(a, output, b)">
+				<Conditional value="b != null" />
+			</Implementation>
+
+			<!-- Constant -->
+			<Implementation language="Python" fragment="pow.py:pow" call="pow(a, output, constant)">
+				<Conditional value="b == null" />
+			</Implementation>
+			<Implementation language="C" fragment="pow.h:pow_f32" call="pow_f32(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="pow.h:pow_i8" call="pow_i8(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="pow.h:pow_i16" call="pow_i16(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="pow.h:pow_i32" call="pow_i32(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int32" />
+			</Implementation>
+		</Implementations>
+
+	</Unit>
+</Imaginet>
