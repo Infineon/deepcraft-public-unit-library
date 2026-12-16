@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Imaginet>
+	<Unit name="Imaginet.Units.Math.Div">
+		<DisplayName>Divide</DisplayName>
+		<DisplayPath>/Math/Arithmetic</DisplayPath>
+
+		<Description>
+			<Header>Description</Header>
+			Divide a tensor element-wise by a second tensor, or by a constant when the second input is not connected.
+
+			With B connected, each element of A is divided by the corresponding element of B. When the shapes differ, B is broadcast to the shape of A, so a matrix can be divided by a scalar tensor or each row by a vector. Supports float32 and int8.
+
+			With B not connected, every element of A is divided by the Constant. Supports float32, int8, and uint8.
+
+			The output has the shape and data type of A. When A is a single value and B is larger, A is divided by every element of B and the output has the shape of B. For the remainder of a division, use Modulo.
+
+			<Header>Usage</Header>
+			Use Divide to normalize features by scaling factors, compute ratios, or attenuate a signal by a fixed amount.
+
+			<Header>Python implementation</Header>
+			<Inline fragment="div.py:div" language="Python" />
+		</Description>
+
+		<Parameters>
+			<InputSocket name="a" text="A" description="Dividend. Determines the output shape and data type." />
+			<InputSocket name="b" text="B" optional="true" description="Divisor, broadcast to the shape of A. When not connected, A is divided by the Constant." />
+			<DoubleOption name="constant" shownOnNode="false" text="Constant" default="1" description="The divisor used for every element of A when B is not connected. Must not be 0." />
+			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
+			<OutputSocket name="output" type="a.type" shape="scalar_a ? b.shape : a.shape" text="Output" description="Element-wise quotient. Has the shape of A, or of B when A is a single value, and the data type of A." />
+
+			<Expression name="count" value="scalar_a ? b.shape.flat : a.shape.flat" description="Total number of elements in the output." />
+
+			<Expression name="bcast" value="scalar_a ? b.shape.broadcast(a.shape) : a.shape.broadcast(b.shape)" conditional="b != null" description="Broadcasting configuration computed from the two input shapes." />
+			<Expression name="left" value="bcast.left" conditional="b != null" description="Number of elements in left non-broadcast dimensions." />
+			<Expression name="group1" value="bcast.group1" conditional="b != null" description="Number of elements in left broadcast group." />
+			<Expression name="middle" value="bcast.middle" conditional="b != null" description="Number of elements in middle non-broadcast dimensions." />
+			<Expression name="group2" value="bcast.group2" conditional="b != null" description="Number of elements in right broadcast group." />
+			<Expression name="right" value="bcast.right" conditional="b != null" description="Number of elements in right non-broadcast dimensions." />
+		</Parameters>
+
+		<Contracts>
+			<Assert
+				test="b != null || a.type == System.Float32 || a.type == System.Int8 || a.type == System.UInt8"
+				error="Dividing by a constant needs a Float32, Int8, or UInt8 input, but A is {a.type}. Add a Cast unit before this one to convert it." />
+			<Assert
+				test="b != null || constant != 0"
+				error="Constant is set to 0, which makes the division undefined. Set Constant to any nonzero number." />
+		</Contracts>
+
+		<Implementations>
+			<!-- Tensor B -->
+			<Implementation language="C" fragment="div.h:div_f32" call="div_f32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="div_scalar_a.h:div_scalar_a_f32" call="div_scalar_a_f32(a, b, count, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="div.h:div_i8" call="div_i8(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="div_scalar_a.h:div_scalar_a_i8" call="div_scalar_a_i8(a, b, count, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="Python" fragment="div.py:div" call="div(a, b, output)">
+				<Conditional value="b != null" />
+			</Implementation>
+
+			<!-- Constant -->
+			<Implementation language="C" fragment="divide.h:divide_f32" call="divide_f32(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="divide.h:divide_i8" call="divide_i8(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="divide.h:divide_u8" call="divide_u8(a, count, constant, output)">
+				<Conditional value="b == null" />
+				<Conditional value="a.type == System.UInt8" />
+			</Implementation>
+			<Implementation language="Python" fragment="div.py:div" call="div(a, constant, output)">
+				<Conditional value="b == null" />
+			</Implementation>
+		</Implementations>
+
+	</Unit>
+
+</Imaginet>

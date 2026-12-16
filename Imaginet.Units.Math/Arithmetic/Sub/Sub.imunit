@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Imaginet>
+	<Unit name="Imaginet.Units.Math.Sub">
+		<DisplayName>Subtract</DisplayName>
+		<DisplayPath>/Math/Arithmetic</DisplayPath>
+
+		<Description>
+			<Header>Description</Header>
+			Subtract a second tensor from a tensor element-wise, or subtract a constant when the second input is not connected.
+
+			With B connected, each element of B is subtracted from the corresponding element of A. When the shapes differ, B is broadcast to the shape of A. Supports float32, int8, and int32.
+
+			With B not connected, the Constant is subtracted from every element of A, computing (a - constant). Turn on Constant First to subtract every element from the Constant instead, computing (constant - a). Supports float32, int8, int16, and int32.
+
+			The output has the shape and data type of A. When A is a single value and B is larger, every element of B is subtracted from A, computing (a - b), and the output has the shape of B.
+
+			<Header>Usage</Header>
+			Use Subtract to compute differences between signals, remove an offset, or invert values against a constant such as (1 - x).
+
+			<Header>Python implementation</Header>
+			<Inline fragment="sub.py:sub" language="Python" />
+		</Description>
+
+		<Parameters>
+			<InputSocket name="a" text="A" description="First operand (minuend). Determines the output shape and data type." />
+			<InputSocket name="b" text="B" optional="true" description="Second operand (subtrahend), broadcast to the shape of A. When not connected, the Constant is used instead." />
+			<DoubleOption name="constant" shownOnNode="false" text="Constant" default="0" description="The value used in place of B when B is not connected." />
+			<BoolOption name="constant_first" shownOnNode="false" text="Constant First" default="false" description="When B is not connected, compute (constant - a) instead of (a - constant)." />
+			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
+			<OutputSocket name="output" type="a.type" shape="scalar_a ? b.shape : a.shape" text="Output" description="Element-wise difference. Has the shape of A, or of B when A is a single value, and the data type of A."/>
+
+			<Expression name="count" value="scalar_a ? b.shape.flat : a.shape.flat" description="Total number of elements in the output." />
+			<Expression name="constant_round" value="constant.round()" conditional="b == null" description="The Constant rounded to the nearest integer, for integer inputs." />
+
+			<Expression name="bcast" value="scalar_a ? b.shape.broadcast(a.shape) : a.shape.broadcast(b.shape)" conditional="b != null" description="Broadcasting configuration computed from the two input shapes." />
+			<Expression name="left" value="bcast.left" conditional="b != null" description="Number of elements in left non-broadcast dimensions." />
+			<Expression name="group1" value="bcast.group1" conditional="b != null" description="Number of elements in left broadcast group." />
+			<Expression name="middle" value="bcast.middle" conditional="b != null" description="Number of elements in middle non-broadcast dimensions." />
+			<Expression name="group2" value="bcast.group2" conditional="b != null" description="Number of elements in right broadcast group." />
+			<Expression name="right" value="bcast.right" conditional="b != null" description="Number of elements in right non-broadcast dimensions." />
+		</Parameters>
+
+		<Contracts>
+			<Assert
+				test="b != null || a.type == System.Float32 || a.type == System.Int8 || a.type == System.Int16 || a.type == System.Int32"
+				error="Subtracting a constant needs a Float32, Int8, Int16, or Int32 input, but A is {a.type}. Add a Cast unit before this one to convert it." />
+		</Contracts>
+
+		<Implementations>
+			<!-- Tensor B -->
+			<Implementation language="C" fragment="sub.h:sub_f32" call="sub_f32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="sub_scalar_a.h:sub_scalar_a_f32" call="sub_scalar_a_f32(a, b, count, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Float32" />
+				<Conditional value="b.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="sub.h:sub_i8" call="sub_i8(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="sub_scalar_a.h:sub_scalar_a_i8" call="sub_scalar_a_i8(a, b, count, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int8" />
+				<Conditional value="b.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="sub.h:sub_i32" call="sub_i32(a, b, left, group1, middle, group2, right, output)">
+				<Conditional value="b != null" />
+				<Conditional value="!scalar_a" />
+				<Conditional value="a.type == System.Int32" />
+				<Conditional value="b.type == System.Int32" />
+			</Implementation>
+			<Implementation language="C" fragment="sub_scalar_a.h:sub_scalar_a_i32" call="sub_scalar_a_i32(a, b, count, output)">
+				<Conditional value="b != null" />
+				<Conditional value="scalar_a" />
+				<Conditional value="a.type == System.Int32" />
+				<Conditional value="b.type == System.Int32" />
+			</Implementation>
+			<Implementation language="Python" fragment="sub.py:sub" call="sub(a, b, output)">
+				<Conditional value="b != null" />
+			</Implementation>
+
+			<!-- a - constant -->
+			<Implementation language="C" fragment="subi.h:subi_f32" call="subi_f32(a, count, constant, output)">
+				<Conditional value="b == null &amp;&amp; !constant_first" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="subi.h:subi_i8" call="subi_i8(a, count, constant_round, output)">
+				<Conditional value="b == null &amp;&amp; !constant_first" />
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="subi.h:subi_i16" call="subi_i16(a, count, constant_round, output)">
+				<Conditional value="b == null &amp;&amp; !constant_first" />
+				<Conditional value="a.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="subi.h:subi_i32" call="subi_i32(a, count, constant_round, output)">
+				<Conditional value="b == null &amp;&amp; !constant_first" />
+				<Conditional value="a.type == System.Int32" />
+			</Implementation>
+			<Implementation language="Python" fragment="sub.py:sub" call="sub(a, constant, output)">
+				<Conditional value="b == null &amp;&amp; !constant_first" />
+			</Implementation>
+
+			<!-- constant - a -->
+			<Implementation language="C" fragment="subir.h:subir_f32" call="subir_f32(a, count, constant, output)">
+				<Conditional value="b == null &amp;&amp; constant_first" />
+				<Conditional value="a.type == System.Float32" />
+			</Implementation>
+			<Implementation language="C" fragment="subir.h:subir_i8" call="subir_i8(a, count, constant_round, output)">
+				<Conditional value="b == null &amp;&amp; constant_first" />
+				<Conditional value="a.type == System.Int8" />
+			</Implementation>
+			<Implementation language="C" fragment="subir.h:subir_i16" call="subir_i16(a, count, constant_round, output)">
+				<Conditional value="b == null &amp;&amp; constant_first" />
+				<Conditional value="a.type == System.Int16" />
+			</Implementation>
+			<Implementation language="C" fragment="subir.h:subir_i32" call="subir_i32(a, count, constant_round, output)">
+				<Conditional value="b == null &amp;&amp; constant_first" />
+				<Conditional value="a.type == System.Int32" />
+			</Implementation>
+			<Implementation language="Python" fragment="sub.py:sub" call="sub(constant, a, output)">
+				<Conditional value="b == null &amp;&amp; constant_first" />
+			</Implementation>
+		</Implementations>
+
+	</Unit>
+
+</Imaginet>

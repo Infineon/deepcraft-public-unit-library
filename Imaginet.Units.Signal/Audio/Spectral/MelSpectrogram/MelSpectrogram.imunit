@@ -40,8 +40,8 @@ Math.pow(2,(NumFilters*6).log2.ceil + 1)
         <MinValue>1</MinValue>
         <MaxValue>2147483647</MaxValue>
       </Int32OptionNode>
-      <UnitNode id="node_8" x="855.2000000000078" y="580.0400000000211" enabled="true" unit="Imaginet.Units.Math.AddConstant">
-        <DoubleArgument param="A">1</DoubleArgument>
+      <UnitNode id="node_8" x="855.2000000000078" y="580.0400000000211" enabled="true"       unit="Imaginet.Units.Math.Add">
+              <DoubleArgument param="constant">1</DoubleArgument>
       </UnitNode>
       <UnitNode id="node_1" x="784.5999999999577" y="78.43999999998752" enabled="true" name="Segment Audio Into Windows" unit="Imaginet.Units.Signal.SlidingWindow">
         <ShapeArgument param="window_shape">[512]</ShapeArgument>
@@ -128,7 +128,7 @@ Math.pow(2,(NumFilters*6).log2.ceil + 1)
       </Connection>
       <Connection>
         <Source node="node_7" param="output" />
-        <Target node="node_8" param="input" />
+        <Target node="node_8" param="a" />
       </Connection>
       <Connection>
         <Source node="node_8" param="output" />

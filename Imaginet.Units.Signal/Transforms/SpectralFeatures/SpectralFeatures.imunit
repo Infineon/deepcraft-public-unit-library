@@ -123,7 +123,7 @@
 			</UnitNode>
 			<ConditionalNode id="if_power" x="1700" y="200" enabled="true" name="If Power" />
 			<UnitNode id="square" x="2000" y="100" enabled="true" name="Power" unit="Imaginet.Units.Math.Pow">
-				<DoubleArgument param="exponent">2</DoubleArgument>
+				<DoubleArgument param="constant">2</DoubleArgument>
 			</UnitNode>
 			<ConditionalNode id="if_mel" x="2300" y="200" enabled="true" name="If Mel" />
 			<UnitNode id="mel" x="2600" y="100" enabled="true" name="Mel Bands" unit="Imaginet.Units.Signal.MelFilterbank" />
@@ -159,7 +159,7 @@
 			<Connection><Source node="fft" param="output" /><Target node="magnitude" param="input" /></Connection>
 			<Connection><Source node="magnitude" param="output" /><Target node="if_power" param="input" /></Connection>
 			<Connection><Source node="power" param="value" /><Target node="if_power" param="condition" /></Connection>
-			<Connection><Source node="if_power" param="if_true" /><Target node="square" param="input" /></Connection>
+			<Connection><Source node="if_power" param="if_true" /><Target node="square" param="a" /></Connection>
 			<Connection><Source node="square" param="output" /><Target node="if_mel" param="input" /></Connection>
 			<Connection><Source node="if_power" param="if_false" /><Target node="if_mel" param="input" /></Connection>
 			<Connection><Source node="use_mel" param="value" /><Target node="if_mel" param="condition" /></Connection>
