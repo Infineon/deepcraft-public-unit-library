@@ -24,10 +24,10 @@
 		<Parameters>
 			<InputSocket name="a" text="A" description="First operand. Determines the output shape and data type." />
 			<InputSocket name="b" text="B" optional="true" description="Second operand, broadcast to the shape of A. When not connected, the Constant is added instead." />
-			<DoubleOption name="constant" shownOnNode="false" text="Constant" default="0" description="The value added to every element of A when B is not connected. Can be negative." />
+			<DoubleOption name="constant" text="Constant" default="0" description="The value added to every element of A when B is not connected. Can be negative." />
 
 			<BoolOption name="global_use_cmsis" text="Use CMSIS" default="false" global="true" description="Enable CMSIS-optimized implementations for ARM Cortex processors. Improves performance on embedded systems."/>
-			<Int32Option name="shift" shownOnNode="false" text="Shift" default="0" description="Bit shift applied to the output when adding a constant to a fixed-point input. Used to adjust the scale of the result."/>
+			<Int32Option name="shift" text="Shift" default="0" description="Bit shift applied to the output when adding a constant to a fixed-point input. Used to adjust the scale of the result."/>
 
 			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
 			<OutputSocket

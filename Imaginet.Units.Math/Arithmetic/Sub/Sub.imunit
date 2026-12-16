@@ -24,8 +24,8 @@
 		<Parameters>
 			<InputSocket name="a" text="A" description="First operand (minuend). Determines the output shape and data type." />
 			<InputSocket name="b" text="B" optional="true" description="Second operand (subtrahend), broadcast to the shape of A. When not connected, the Constant is used instead." />
-			<DoubleOption name="constant" shownOnNode="false" text="Constant" default="0" description="The value used in place of B when B is not connected." />
-			<BoolOption name="constant_first" shownOnNode="false" text="Constant First" default="false" description="When B is not connected, compute (constant - a) instead of (a - constant)." />
+			<DoubleOption name="constant" text="Constant" default="0" description="The value used in place of B when B is not connected." />
+			<BoolOption name="constant_first" text="Constant First" default="false" description="When B is not connected, compute (constant - a) instead of (a - constant)." />
 			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
 			<OutputSocket name="output" type="a.type" shape="scalar_a ? b.shape : a.shape" text="Output" description="Element-wise difference. Has the shape of A, or of B when A is a single value, and the data type of A."/>
 

@@ -24,7 +24,7 @@
 		<Parameters>
 			<InputSocket name="a" text="A" description="Dividend. Determines the output shape and data type." />
 			<InputSocket name="b" text="B" optional="true" description="Divisor, broadcast to the shape of A. When not connected, A is divided by the Constant." />
-			<DoubleOption name="constant" shownOnNode="false" text="Constant" default="1" description="The divisor used for every element of A when B is not connected. Must not be 0." />
+			<DoubleOption name="constant" text="Constant" default="1" description="The divisor used for every element of A when B is not connected. Must not be 0." />
 			<Expression name="scalar_a" value="b != null &amp;&amp; a.shape.flat == 1 &amp;&amp; b.shape.flat &gt; 1" description="True when A is a single value and B is larger, so B sets the output shape." />
 			<OutputSocket name="output" type="a.type" shape="scalar_a ? b.shape : a.shape" text="Output" description="Element-wise quotient. Has the shape of A, or of B when A is a single value, and the data type of A." />
 

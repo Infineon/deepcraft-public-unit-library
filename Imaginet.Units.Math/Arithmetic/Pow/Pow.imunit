@@ -27,7 +27,7 @@
 		<Parameters>
 			<InputSocket name="a" text="A" description="Base. Determines the output shape and data type." />
 			<InputSocket name="b" text="B" optional="true" description="Exponent tensor with exactly one value (shape [1]). When not connected, the Constant is the exponent." />
-			<DoubleOption name="constant" shownOnNode="false" default="10" ui="textbox" text="Exponent" description="The power every element of A is raised to when B is not connected. Must be a positive number." />
+			<DoubleOption name="constant" default="10" ui="textbox" text="Exponent" description="The power every element of A is raised to when B is not connected. Must be a positive number." />
 			<OutputSocket name="output" type="a.type" shape="a.shape" text="Output" description="Element-wise power. Has the same shape and data type as A."/>
 			<Expression name="count" value="a.shape.flat" description="Total number of elements in A."/>
 		</Parameters>
