@@ -37,7 +37,7 @@ static inline int rotate_init_f32(void* restrict rotation_matrix, int rotation_d
 
 #pragma IMAGINET_FRAGMENT_BEGIN "rotate_f32"
 
-static inline void rotate_f32(const float* restrict input, float* restrict rotation_matrix, float* restrict output)
+static inline void rotate_f32(const float* restrict input, void* restrict rotation_matrix, float* restrict output)
 {
     const float* matrix = (const float*)rotation_matrix;
     
